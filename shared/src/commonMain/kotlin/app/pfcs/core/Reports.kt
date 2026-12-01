@@ -1,0 +1,188 @@
+package app.pfcs.core
+
+import kotlinx.datetime.LocalDate
+
+/** A calendar month, as chosen with Year + Month in the workbook. */
+data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> {
+    init { require(month in 1..12) }
+
+    val start: LocalDate get() = LocalDate(year, month, 1)
+    fun next() = if (month == 12) YearMonth(year + 1, 1) else YearMonth(year, month + 1)
+    fun previous() = if (month == 1) YearMonth(year - 1, 12) else YearMonth(year, month - 1)
+    operator fun contains(d: LocalDate) = d.year == year && d.monthNumber == month
+    override fun compareTo(other: YearMonth) = compareValuesBy(this, other, { it.year }, { it.month })
+    override fun toString() = Fmt.month(year, month)
+
+    companion object {
+        fun of(d: LocalDate) = YearMonth(d.year, d.monthNumber)
+    }
+}
+
+data class AccountBalance(
+    val account: Account,
+    val opening: Long,
+    val income: Long,
+    val expenses: Long,
+    val refunds: Long,
+    val transfersIn: Long,
+    val transfersOut: Long,
+    val transferFees: Long,
+) {
+    val balance: Long get() = opening + income - expenses + refunds + transfersIn - transfersOut - transferFees
+}
+
+data class MonthSummary(
+    val period: YearMonth,
+    val grossIncome: Long,
+    /** Expenses plus transfer fees (a fee counts once, as an expense). */
+    val grossExpenses: Long,
+    val refunds: Long,
+) {
+    val netExpenses: Long get() = grossExpenses - refunds
+    val netCashFlow: Long get() = grossIncome - netExpenses
+}
+
+enum class BudgetStatus(val label: String) {
+    NotBudgeted("Not budgeted"),
+    WithinBudget("Within budget"),
+    OverBudget("Over budget"),
+    OnOrAbovePlan("On or above plan"),
+    BelowPlan("Below plan"),
+}
+
+data class BudgetRow(
+    val category: Category,
+    /** null = Not budgeted (no record); 0 is a saved budget of zero. */
+    val planned: Long?,
+    /** Income: income received. Expense: expenses - refunds + transfer fees in this category. */
+    val actual: Long,
+) {
+    val variance: Long?
+        get() = planned?.let { if (category.type == CategoryType.Income) actual - it else it - actual }
+
+    val status: BudgetStatus
+        get() = when {
+            planned == null -> BudgetStatus.NotBudgeted
+            category.type == CategoryType.Income -> if (actual >= planned) BudgetStatus.OnOrAbovePlan else BudgetStatus.BelowPlan
+            else -> if (actual <= planned) BudgetStatus.WithinBudget else BudgetStatus.OverBudget
+        }
+
+    /** Share of plan used, 1.0 = 100 %. */
+    val percentOfPlan: Double?
+        get() = planned?.let { if (it == 0L) (if (actual > 0) 1.0 else 0.0) else actual.toDouble() / it }
+}
+
+data class CategoryShare(val category: Category, val amount: Long, val percent: Int)
+
+object Reports {
+
+    fun balance(ledger: Ledger, accountId: String): Long = accountBalance(ledger, accountId)?.balance ?: 0
+
+    fun accountBalance(ledger: Ledger, accountId: String): AccountBalance? {
+        val acc = ledger.account(accountId) ?: return null
+        var income = 0L; var expenses = 0L; var refunds = 0L
+        var tin = 0L; var tout = 0L; var fees = 0L
+        for (t in ledger.transactions) {
+            if (t.isVoided || t.accountId != acc.id) continue
+            when (t.type) {
+                TxType.Income -> income += t.amount
+                TxType.Expense -> expenses += t.amount
+                TxType.Refund -> refunds += t.amount
+            }
+        }
+        for (t in ledger.transfers) {
+            if (t.isVoided) continue
+            if (t.fromAccountId == acc.id) { tout += t.amount; fees += t.fee }
+            if (t.toAccountId == acc.id) tin += t.amount
+        }
+        return AccountBalance(acc, acc.openingBalance, income, expenses, refunds, tin, tout, fees)
+    }
+
+    fun allBalances(ledger: Ledger): List<AccountBalance> =
+        ledger.accounts.mapNotNull { accountBalance(ledger, it.id) }
+
+    fun monthSummary(ledger: Ledger, period: YearMonth): MonthSummary {
+        var income = 0L; var expenses = 0L; var refunds = 0L
+        for (t in ledger.transactions) {
+            if (t.isVoided || t.date !in period) continue
+            when (t.type) {
+                TxType.Income -> income += t.amount
+                TxType.Expense -> expenses += t.amount
+                TxType.Refund -> refunds += t.amount
+            }
+        }
+        for (t in ledger.transfers) {
+            if (!t.isVoided && t.date in period) expenses += t.fee
+        }
+        return MonthSummary(period, income, expenses, refunds)
+    }
+
+    /** Actual amount of one category in a month (same rule as the MONTHLY BUDGET sheet). */
+    fun actual(ledger: Ledger, category: Category, period: YearMonth): Long {
+        var sum = 0L
+        for (t in ledger.transactions) {
+            if (t.isVoided || t.date !in period || t.categoryId != category.id) continue
+            when (t.type) {
+                TxType.Income -> if (category.type == CategoryType.Income) sum += t.amount
+                TxType.Expense -> if (category.type == CategoryType.Expense) sum += t.amount
+                TxType.Refund -> if (category.type == CategoryType.Expense) sum -= t.amount
+            }
+        }
+        if (category.type == CategoryType.Expense) {
+            for (t in ledger.transfers) {
+                if (!t.isVoided && t.date in period && t.feeCategoryId == category.id) sum += t.fee
+            }
+        }
+        return sum
+    }
+
+    fun planned(ledger: Ledger, categoryId: String, period: YearMonth): Long? =
+        ledger.budget.firstOrNull { it.year == period.year && it.month == period.month && it.categoryId == categoryId }?.planned
+
+    /**
+     * Budget rows for a month: active categories, plus inactive ones that still have a
+     * budget or activity in that month. Income first, then Expense, by sort order.
+     */
+    fun budgetRows(ledger: Ledger, period: YearMonth): List<BudgetRow> =
+        sortedCategories(ledger).mapNotNull { c ->
+            val planned = planned(ledger, c.id, period)
+            val actual = actual(ledger, c, period)
+            if (!c.isActive && planned == null && actual == 0L) null else BudgetRow(c, planned, actual)
+        }
+
+    fun sortedCategories(ledger: Ledger): List<Category> =
+        ledger.categories.sortedWith(compareBy({ it.type.ordinal }, { it.sortOrder }, { it.name.lowercase() }))
+
+    /** Net expenses by category for a month, largest first, percentages that add up to 100. */
+    fun expensesByCategory(ledger: Ledger, period: YearMonth): List<CategoryShare> {
+        val rows = ledger.categories.filter { it.type == CategoryType.Expense }
+            .map { it to actual(ledger, it, period) }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+        val pct = largestRemainder(rows.map { it.second })
+        return rows.mapIndexed { i, (c, a) -> CategoryShare(c, a, pct[i]) }
+    }
+
+    /** Twelve months ending with [last]. */
+    fun last12Months(ledger: Ledger, last: YearMonth): List<MonthSummary> {
+        val months = generateSequence(last) { it.previous() }.take(12).toList().reversed()
+        return months.map { monthSummary(ledger, it) }
+    }
+
+    /**
+     * Whole percentages that always add up to exactly 100 (DASHBOARD Share column).
+     * Negative values count as 0.
+     */
+    fun largestRemainder(values: List<Long>): List<Int> {
+        val v = values.map { maxOf(it, 0L) }
+        val total = v.sum()
+        if (total == 0L) return values.map { 0 }
+        val exact = v.map { it * 100.0 / total }
+        val floors = exact.map { it.toInt() }.toMutableList()
+        var left = 100 - floors.sum()
+        exact.indices.sortedByDescending { exact[it] - floors[it] }.forEach {
+            if (left > 0) { floors[it]++; left-- }
+        }
+        return floors
+    }
+}

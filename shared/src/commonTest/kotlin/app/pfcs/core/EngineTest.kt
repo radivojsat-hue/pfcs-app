@@ -1,0 +1,313 @@
+package app.pfcs.core
+
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Acceptance tests of the workbook (TEST CASES sheet, AT-xx), run against the app engine. */
+class EngineTest {
+    private val now = LocalDateTime(2026, 1, 1, 9, 0)
+    private fun d(day: Int, month: Int = 1, year: Int = 2026) = LocalDate(year, month, day)
+    private fun eur(v: Int) = v * 100L
+
+    private fun engine(): Pfcs {
+        val p = Pfcs(InMemoryStore(), { now })
+        // accounts open on 01.01.2026 (seeded from "now")
+        return p
+    }
+
+    private val bank = "ACC-001"
+    private val cash = "ACC-002"
+    private val savings = "ACC-003"
+    private val salary = "CAT-INC-001"
+    private val groceries = "CAT-EXP-004"
+    private val transport = "CAT-EXP-008"
+    private val health = "CAT-EXP-010"
+    private val fees = "CAT-EXP-019"
+
+    private fun Pfcs.entry(
+        type: EntryType, amount: Long, account: String = bank, category: String? = null, date: LocalDate = d(5),
+        to: String? = null, fee: Long? = null, related: String? = null, descr: String = "", edit: String? = null,
+        confirm: Set<Confirm> = emptySet(),
+    ) = saveEntry(EntryInput(type, date, amount, account, to, category, related, fee, "", descr, "", edit), confirm)
+
+    private fun Outcome.id() = assertIs<Outcome.Done>(this, (this as? Outcome.Rejected)?.message ?: toString()).id
+    private fun Pfcs.bal(id: String) = Reports.balance(ledger.value, id)
+
+    @Test fun defaultsMatchRelease() {
+        val l = engine().ledger.value
+        assertEquals(3, l.accounts.size)
+        assertEquals(25, l.categories.size)
+        assertEquals("EUR", l.settings.baseCurrency)
+        assertEquals("Transfer fees", l.category(l.settings.transferFeeCategoryId)?.name)
+    }
+
+    @Test fun at02_at03_incomeAndExpense() {
+        val p = engine()
+        assertEquals("TX-000001", p.entry(EntryType.Income, eur(100), category = salary).id())
+        assertEquals(eur(100), p.bal(bank))
+        assertEquals("TX-000002", p.entry(EntryType.Expense, eur(40), category = groceries).id())
+        assertEquals(eur(60), p.bal(bank))
+        val s = Reports.monthSummary(p.ledger.value, YearMonth(2026, 1))
+        assertEquals(eur(100), s.grossIncome); assertEquals(eur(40), s.grossExpenses)
+    }
+
+    @Test fun at04_refundCountsInReceiptMonth() {
+        val p = engine()
+        val exp = p.entry(EntryType.Expense, eur(100), category = groceries, date = d(10)).id()
+        p.entry(EntryType.Refund, eur(30), related = exp, date = d(3, 2)).id()
+        val jan = Reports.monthSummary(p.ledger.value, YearMonth(2026, 1))
+        val feb = Reports.monthSummary(p.ledger.value, YearMonth(2026, 2))
+        assertEquals(eur(100), jan.netExpenses)
+        assertEquals(-eur(30), feb.netExpenses)
+        assertEquals(-eur(30), Reports.actual(p.ledger.value, p.ledger.value.category(groceries)!!, YearMonth(2026, 2)))
+    }
+
+    @Test fun at05_refundCap() {
+        val p = engine()
+        val exp = p.entry(EntryType.Expense, eur(100), category = groceries).id()
+        p.entry(EntryType.Refund, eur(70), related = exp).id()
+        val r = p.entry(EntryType.Refund, eur(31), related = exp)
+        assertIs<Outcome.Rejected>(r); assertEquals(Field.Amount, r.field)
+        p.entry(EntryType.Refund, eur(30), related = exp, descr = "rest").id()
+    }
+
+    @Test fun at06_at07_transferAndFee() {
+        val p = engine()
+        p.entry(EntryType.Income, eur(1000), category = salary).id()
+        assertEquals("TR-000001", p.entry(EntryType.Transfer, eur(100), to = savings, fee = eur(2)).id())
+        assertEquals(eur(898), p.bal(bank)); assertEquals(eur(100), p.bal(savings))
+        val s = Reports.monthSummary(p.ledger.value, YearMonth(2026, 1))
+        assertEquals(eur(2), s.grossExpenses)
+        assertEquals(eur(2), Reports.actual(p.ledger.value, p.ledger.value.category(fees)!!, YearMonth(2026, 1)))
+    }
+
+    @Test fun at08_at09_at32_budget() {
+        val p = engine()
+        val jan = YearMonth(2026, 1)
+        p.saveBudget(jan, mapOf(groceries to eur(200), transport to 0L)).id()
+        p.saveBudget(jan, mapOf(groceries to eur(250))).id()
+        val l = p.ledger.value
+        assertEquals(2, l.budget.size)
+        assertEquals(eur(250), Reports.planned(l, groceries, jan))
+        assertEquals(0L, Reports.planned(l, transport, jan))
+        assertNull(Reports.planned(l, health, jan))
+        assertEquals(BudgetStatus.NotBudgeted, Reports.budgetRows(l, jan).first { it.category.id == health }.status)
+        p.saveBudget(jan, mapOf(transport to null)).id()
+        assertEquals(1, p.ledger.value.budget.size)
+    }
+
+    @Test fun at31_copyPreviousMonth() {
+        val p = engine()
+        p.saveBudget(YearMonth(2026, 1), mapOf(groceries to eur(200))).id()
+        assertEquals(mapOf(groceries to eur(200)), p.previousMonthBudget(YearMonth(2026, 2)))
+    }
+
+    @Test fun at10_inactiveCategory() {
+        val p = engine()
+        p.entry(EntryType.Expense, eur(10), category = health).id()
+        assertIs<Outcome.Ask>(p.toggleCategoryActive(health))
+        p.toggleCategoryActive(health, setOf(Confirm.Deactivate)).id()
+        assertEquals(1, p.ledger.value.transactions.size)
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Expense, eur(10), category = health, descr = "x"))
+    }
+
+    @Test fun at11_at55_currencyLock() {
+        val p = engine()
+        p.saveSettings("BAM", fees).id()
+        assertEquals("BAM", p.ledger.value.settings.baseCurrency)
+        p.saveSettings("EUR", fees).id()
+        p.entry(EntryType.Income, eur(1), category = salary).id()
+        assertIs<Outcome.Rejected>(p.saveSettings("RSD", fees))
+        assertEquals("EUR", p.ledger.value.settings.baseCurrency)
+    }
+
+    @Test fun at12_at28_voidAndRestore() {
+        val p = engine()
+        val id = p.entry(EntryType.Expense, eur(40), category = groceries).id()
+        assertIs<Outcome.Ask>(p.void(id))
+        p.void(id, setOf(Confirm.Void)).id()
+        assertEquals(0L, p.bal(bank))
+        p.restore(id, setOf(Confirm.Restore)).id()
+        assertEquals(-eur(40), p.bal(bank))
+    }
+
+    @Test fun at13_openingBoundary() {
+        val p = engine()
+        val r = p.entry(EntryType.Income, eur(1), category = salary, date = d(31, 12, 2025))
+        assertIs<Outcome.Rejected>(r); assertEquals(Field.Date, r.field)
+    }
+
+    @Test fun at14_negativeBalanceKeptWithWarning() {
+        val p = engine()
+        val r = p.entry(EntryType.Expense, eur(5), category = groceries)
+        assertIs<Outcome.Done>(r); assertNotNull(r.warning)
+        assertEquals(-eur(5), p.bal(bank))
+    }
+
+    @Test fun at16_duplicateAsks() {
+        val p = engine()
+        p.entry(EntryType.Expense, eur(5), category = groceries).id()
+        val r = p.entry(EntryType.Expense, eur(5), category = groceries)
+        assertIs<Outcome.Ask>(r); assertEquals(Confirm.Duplicate, r.confirm)
+        p.entry(EntryType.Expense, eur(5), category = groceries, confirm = setOf(Confirm.Duplicate)).id()
+        assertEquals(2, p.ledger.value.transactions.size)
+    }
+
+    @Test fun at19_linkedRefundUsesExpenseCategory() {
+        val p = engine()
+        val exp = p.entry(EntryType.Expense, eur(50), category = groceries).id()
+        assertIs<Outcome.Ask>(p.entry(EntryType.Refund, eur(10), related = exp, category = health))
+        val id = p.entry(EntryType.Refund, eur(10), related = exp, category = health, confirm = setOf(Confirm.RefundCategory)).id()
+        assertEquals(groceries, p.ledger.value.transaction(id)!!.categoryId)
+        val id2 = p.entry(EntryType.Refund, eur(10), related = exp, descr = "no category").id()
+        assertEquals(groceries, p.ledger.value.transaction(id2)!!.categoryId)
+    }
+
+    @Test fun at20_refundDate() {
+        val p = engine()
+        val exp = p.entry(EntryType.Expense, eur(50), category = groceries, date = d(10)).id()
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Refund, eur(10), related = exp, date = d(9)))
+    }
+
+    @Test fun at21_transferSameAccount() {
+        val p = engine()
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Transfer, eur(10), to = bank))
+    }
+
+    @Test fun at22_at40_defaultAndCustomFeeCategory() {
+        val p = engine()
+        val a = p.entry(EntryType.Transfer, eur(10), to = cash, fee = eur(1)).id()
+        assertEquals(fees, p.ledger.value.transfer(a)!!.feeCategoryId)
+        p.saveSettings("EUR", health).id()
+        val b = p.entry(EntryType.Transfer, eur(10), to = cash, fee = eur(1), descr = "b").id()
+        assertEquals(health, p.ledger.value.transfer(b)!!.feeCategoryId)
+    }
+
+    @Test fun at24_feeCategoryNotAnExpense() {
+        val p = engine()
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Expense, eur(1), category = fees))
+    }
+
+    @Test fun at25_refundWithoutLink() {
+        val p = engine()
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Refund, eur(5)))
+        p.entry(EntryType.Refund, eur(5), category = groceries).id()
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Refund, eur(5), category = salary, descr = "x"))
+    }
+
+    @Test fun at27_editKeepsIdAndType() {
+        val p = engine()
+        val id = p.entry(EntryType.Expense, eur(5), category = groceries).id()
+        assertEquals(id, p.entry(EntryType.Expense, eur(7), category = groceries, edit = id).id())
+        assertEquals(eur(7), p.ledger.value.transaction(id)!!.amount)
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Income, eur(7), category = salary, edit = id))
+    }
+
+    @Test fun at29_at30_expenseWithRefunds() {
+        val p = engine()
+        val exp = p.entry(EntryType.Expense, eur(100), category = groceries, date = d(5)).id()
+        val ref = p.entry(EntryType.Refund, eur(40), related = exp, date = d(8)).id()
+        assertIs<Outcome.Rejected>(p.void(exp, setOf(Confirm.Void)))
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Expense, eur(30), category = groceries, edit = exp))
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Expense, eur(100), category = health, edit = exp))
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Expense, eur(100), category = groceries, date = d(9), edit = exp))
+        p.void(ref, setOf(Confirm.Void)).id()
+        p.void(exp, setOf(Confirm.Void)).id()
+        // restoring the refund while the expense is voided is blocked
+        assertIs<Outcome.Rejected>(p.restore(ref, setOf(Confirm.Restore)))
+    }
+
+    @Test fun at34_at35_at39_accounts() {
+        val p = engine()
+        val id = p.saveAccount(AccountInput("Test Bank", "Bank", 0, d(1, 11, 2025))).id()
+        assertEquals("ACC-004", id)
+        assertIs<Outcome.Rejected>(p.saveAccount(AccountInput("cash", "Cash", 0, d(1))))
+        p.deleteAccount(id, setOf(Confirm.Delete)).id()
+        p.entry(EntryType.Expense, eur(5), account = cash, category = groceries).id()
+        assertIs<Outcome.Rejected>(p.deleteAccount(cash, setOf(Confirm.Delete)))
+        p.saveAccount(AccountInput("Wallet", "Cash", 0, d(1), editId = cash)).id()
+        assertEquals("Wallet", p.ledger.value.account(cash)!!.name)
+    }
+
+    @Test fun at36_openingDateChange() {
+        val p = engine()
+        p.entry(EntryType.Income, eur(5), category = salary, date = d(5)).id()
+        assertIs<Outcome.Rejected>(p.saveAccount(AccountInput("Main Bank", "Bank", 0, d(10), editId = bank)))
+        p.saveAccount(AccountInput("Main Bank", "Bank", eur(1000), d(1), editId = bank)).id()
+        assertEquals(eur(1005), p.bal(bank))
+    }
+
+    @Test fun at17_inactiveAccountBlocked() {
+        val p = engine()
+        p.toggleAccountActive(cash, setOf(Confirm.Deactivate)).id()
+        assertIs<Outcome.Rejected>(p.entry(EntryType.Expense, eur(5), account = cash, category = groceries))
+    }
+
+    @Test fun at37_at38_categories() {
+        val p = engine()
+        val id = p.saveCategory(CategoryInput("Pets", CategoryType.Expense, "Personal")).id()
+        assertEquals("CAT-EXP-020", id)
+        assertEquals(20, p.ledger.value.category(id)!!.sortOrder)
+        assertIs<Outcome.Rejected>(p.toggleCategoryActive(fees, setOf(Confirm.Deactivate)))
+        p.entry(EntryType.Expense, eur(5), category = groceries).id()
+        assertIs<Outcome.Rejected>(p.deleteCategory(groceries, setOf(Confirm.Delete)))
+        p.deleteCategory(id, setOf(Confirm.Delete)).id()
+        // unused category changing type gets a new ID with the matching prefix
+        val pets = p.saveCategory(CategoryInput("Pets", CategoryType.Expense)).id()
+        assertEquals("CAT-INC-007", p.saveCategory(CategoryInput("Pets", CategoryType.Income, editId = pets)).id())
+    }
+
+    @Test fun at48_sharesAddUpTo100() {
+        assertEquals(listOf(48, 1, 51), Reports.largestRemainder(listOf(499300, 8500, 520000)))
+        assertEquals(100, Reports.largestRemainder(listOf(1, 1, 1)).sum())
+    }
+
+    @Test fun at42_at57_dashboardSample() {
+        val p = engine()
+        p.saveAccount(AccountInput("Main Bank", "Bank", eur(2500), d(1), editId = bank)).id()
+        p.entry(EntryType.Income, eur(3000), category = salary, date = d(2)).id()
+        p.entry(EntryType.Expense, eur(235), category = groceries, date = d(6)).id()
+        p.entry(EntryType.Expense, eur(15), category = transport, date = d(7)).id()
+        p.entry(EntryType.Transfer, eur(100), to = savings, fee = eur(2), date = d(8)).id()
+        val l = p.ledger.value
+        val s = Reports.monthSummary(l, YearMonth(2026, 1))
+        assertEquals(eur(3000), s.grossIncome); assertEquals(eur(252), s.grossExpenses); assertEquals(eur(2748), s.netCashFlow)
+        val shares = Reports.expensesByCategory(l, YearMonth(2026, 1))
+        assertEquals(listOf("Groceries", "Transport", "Transfer fees"), shares.map { it.category.name })
+        assertEquals(listOf(93, 6, 1), shares.map { it.percent })
+        assertEquals(12, Reports.last12Months(l, YearMonth(2026, 1)).size)
+    }
+
+    @Test fun backupRoundTrip() {
+        val p = engine()
+        p.entry(EntryType.Income, eur(100), category = salary).id()
+        val json = p.exportBackup()
+        val q = engine()
+        q.importBackup(json).id()
+        assertEquals(p.ledger.value, q.ledger.value)
+        assertIs<Outcome.Rejected>(q.importBackup("{}"))
+    }
+
+    @Test fun parsing() {
+        assertEquals(123456L, Parse.amount("1.234,56"))
+        assertEquals(123456L, Parse.amount("1,234.56"))
+        assertEquals(1250L, Parse.amount("12,5"))
+        assertEquals(1200L, Parse.amount("12"))
+        assertEquals(100000000L, Parse.amount("1.000.000"))
+        assertNull(Parse.amount("12.345,678"))
+        assertNull(Parse.amount("abc"))
+        assertNull(Parse.amount("-5"))
+        assertEquals(LocalDate(2026, 3, 15), Parse.date("15.03.2026"))
+        assertEquals(LocalDate(2026, 1, 20), Parse.date("20.1.2026."))
+        assertNull(Parse.date("31.02.2026"))
+        assertEquals("1,234.56", Fmt.money(123456))
+        assertEquals("-0.05", Fmt.money(-5))
+        assertTrue(Fmt.date(LocalDate(2026, 3, 5)) == "05.03.2026")
+    }
+}

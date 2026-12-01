@@ -1,0 +1,154 @@
+package app.pfcs.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.pfcs.core.EntryType
+import app.pfcs.core.Fmt
+import app.pfcs.core.Ledger
+import app.pfcs.core.Parse
+import app.pfcs.core.Pfcs
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+
+/** One line of the history: a transaction or a transfer. */
+data class HistoryRow(
+    val id: String,
+    val date: LocalDate,
+    val type: EntryType,
+    val title: String,
+    val detail: String,
+    val amount: Long,
+    val sign: Int,
+    val voided: Boolean,
+    val createdAt: LocalDateTime,
+)
+
+fun historyRows(l: Ledger): List<HistoryRow> {
+    fun acc(id: String) = l.account(id)?.name ?: id
+    val tx = l.transactions.map { t ->
+        val type = EntryType.valueOf(t.type.name)
+        val cat = l.category(t.categoryId)?.name ?: t.categoryId
+        val detail = listOf(acc(t.accountId), t.payee, t.description, t.relatedId?.let { "refund of $it" } ?: "")
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        HistoryRow(t.id, t.date, type, cat, detail, t.amount, if (type == EntryType.Expense) -1 else 1, t.isVoided, t.createdAt)
+    }
+    val tr = l.transfers.map { t ->
+        val detail = listOf(if (t.fee > 0) "fee ${Fmt.money(t.fee)}" else "", t.payee, t.description)
+            .filter { it.isNotBlank() }.joinToString(" · ")
+        HistoryRow(t.id, t.date, EntryType.Transfer, "${acc(t.fromAccountId)} → ${acc(t.toAccountId)}", detail, t.amount, 0, t.isVoided, t.createdAt)
+    }
+    return (tx + tr).sortedWith(compareByDescending<HistoryRow> { it.date }.thenByDescending { it.createdAt }.thenByDescending { it.id })
+}
+
+enum class Show { Active, Voided, All }
+
+@Composable
+fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier) {
+    var show by rememberSaveable { mutableStateOf(Show.Active) }
+    var type by rememberSaveable { mutableStateOf<EntryType?>(null) }
+    var from by rememberSaveable { mutableStateOf("") }
+    var to by rememberSaveable { mutableStateOf("") }
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val all = historyRows(ledger)
+    val f = Parse.date(from)
+    val t = Parse.date(to)
+    val rows = all.filter {
+        (show == Show.All || it.voided == (show == Show.Voided)) && (type == null || it.type == type) &&
+            (f == null || it.date >= f) && (t == null || it.date <= t)
+    }
+    val cur = ledger.settings.baseCurrency
+
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Show.entries.forEach { s -> FilterChip(show == s, { show = s }, { Text(s.name) }) }
+            }
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                FilterChip(type == null, { type = null }, { Text("All") })
+                EntryType.entries.forEach { e -> FilterChip(type == e, { type = if (type == e) null else e }, { Text(e.name) }) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DateField("From", from, { from = it }, Modifier.weight(1f))
+                DateField("To", to, { to = it }, Modifier.weight(1f))
+            }
+            Text("Showing ${rows.size} of ${all.size} record(s), newest first", style = MaterialTheme.typography.labelMedium)
+        }
+        HorizontalDivider()
+        LazyColumn(Modifier.fillMaxSize()) {
+            items(rows, key = { it.id }) { r ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { selected = r.id }.padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Tag(r.type.name, typeColor(r.type))
+                            if (r.voided) Tag("Voided", MaterialTheme.colorScheme.outline)
+                            Text(r.date.text() + " · " + r.id, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Text(r.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (r.detail.isNotBlank()) Text(r.detail, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text(
+                        (if (r.sign < 0) "-" else if (r.sign > 0) "+" else "") + Fmt.money(r.amount),
+                        color = if (r.voided) MaterialTheme.colorScheme.outline else typeColor(r.type),
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = if (r.voided) TextDecoration.LineThrough else null,
+                    )
+                }
+                HorizontalDivider()
+            }
+            item { Text("Amounts in $cur", Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall) }
+        }
+    }
+
+    val sel = selected?.let { id -> all.firstOrNull { it.id == id } }
+    if (sel != null) {
+        AlertDialog(
+            onDismissRequest = { selected = null },
+            title = { Text(sel.id) },
+            text = { Text(pfcs.summary(sel.id).replace("  |  ", "\n") + if (sel.voided) "\n\nVoided" else "") },
+            confirmButton = {
+                if (!sel.voided) {
+                    TextButton(onClick = { selected = null; onEdit(sel.id) }) { Text("Edit") }
+                } else {
+                    TextButton(onClick = { selected = null; runner.run({ pfcs.restore(sel.id, it) }) }) { Text("Restore") }
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (!sel.voided) TextButton(onClick = { selected = null; runner.run({ pfcs.void(sel.id, it) }) }) { Text("Void") }
+                    TextButton(onClick = { selected = null }) { Text("Close") }
+                }
+            },
+        )
+    }
+}

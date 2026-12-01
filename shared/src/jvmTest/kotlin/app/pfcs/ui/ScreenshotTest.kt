@@ -1,0 +1,72 @@
+package app.pfcs.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.use
+import app.pfcs.core.AccountInput
+import app.pfcs.core.EntryInput
+import app.pfcs.core.EntryType
+import app.pfcs.core.InMemoryStore
+import app.pfcs.core.Pfcs
+import app.pfcs.core.YearMonth
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import org.jetbrains.skia.EncodedImageFormat
+import java.io.File
+import kotlin.test.Test
+
+/** Renders each screen with sample data to PNG files (build/screens), to check the layout without a phone. */
+class ScreenshotTest {
+    private val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
+
+    private fun sample(): Pfcs {
+        val p = Pfcs(InMemoryStore(), { LocalDateTime(2026, 1, 1, 9, 0) })
+        fun d(day: Int, m: Int = 1) = LocalDate(2026, m, day)
+        p.saveAccount(AccountInput("Main Bank", "Bank", 250000, d(1), editId = "ACC-001"))
+        p.saveAccount(AccountInput("Savings", "Savings", 500000, d(1), editId = "ACC-003"))
+        p.saveAccount(AccountInput("Cash", "Cash", 10000, d(1), editId = "ACC-002"))
+        p.saveEntry(EntryInput(EntryType.Income, d(2), 300000, "ACC-001", categoryId = "CAT-INC-001", payee = "Employer"))
+        p.saveEntry(EntryInput(EntryType.Expense, d(6), 23500, "ACC-001", categoryId = "CAT-EXP-004", payee = "Market"))
+        p.saveEntry(EntryInput(EntryType.Expense, d(7), 1500, "ACC-002", categoryId = "CAT-EXP-008", description = "Bus ticket"))
+        p.saveEntry(EntryInput(EntryType.Transfer, d(8), 10000, "ACC-001", "ACC-003", fee = 200))
+        p.saveEntry(EntryInput(EntryType.Refund, d(9), 2000, "ACC-001", relatedExpenseId = "TX-000002"))
+        p.saveEntry(EntryInput(EntryType.Income, d(2, 12), 280000, "ACC-001", categoryId = "CAT-INC-001").copy(date = LocalDate(2025, 12, 2)))
+        p.saveBudget(YearMonth(2026, 1), mapOf("CAT-EXP-004" to 20000L, "CAT-EXP-008" to 5000L, "CAT-INC-001" to 300000L))
+        return p
+    }
+
+    private fun shot(name: String, content: @Composable (Runner) -> Unit) {
+        ImageComposeScene(width = 412 * 2, height = 1500 * 2, density = Density(2f)) {
+            MaterialTheme(colorScheme = LightColors) {
+                val runner = rememberRunner(SnackbarHostState())
+                Scaffold { content(runner) }
+            }
+        }.use { scene ->
+            scene.render()
+            val img = scene.render(1_000_000_000L)
+            File(out, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
+        }
+    }
+
+    private val platform = object : Platform {
+        override fun saveFile(fileName: String, text: String) {}
+        override fun openFile(onText: (String) -> Unit) {}
+    }
+
+    @Test fun screens() {
+        val p = sample()
+        val l = p.ledger.value
+        val jan = YearMonth(2026, 1)
+        shot("1-dashboard") { DashboardScreen(l, jan, {}) }
+        shot("2-history") { HistoryScreen(p, l, it, {}) }
+        shot("3-entry-new") { EntryScreen(p, l, it, null, {}) }
+        shot("4-entry-edit-transfer") { EntryScreen(p, l, it, "TR-000001", {}) }
+        shot("5-budget") { BudgetScreen(p, l, it, jan, {}) }
+        shot("6-setup") { SetupScreen(p, l, it, platform) }
+        shot("7-app") { PfcsApp(p, platform) }
+    }
+}
