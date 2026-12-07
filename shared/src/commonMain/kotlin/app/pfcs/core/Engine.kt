@@ -104,7 +104,7 @@ internal fun <T> List<T>.upsert(item: T, key: (T) -> String): List<T> {
 class Pfcs(
     private val store: LedgerStore,
     private val now: () -> LocalDateTime,
-    initial: () -> Ledger = { Defaults.ledger(now()) },
+    private val initial: () -> Ledger = { Defaults.ledger(now()) },
 ) {
     private val _ledger = MutableStateFlow(store.load() ?: initial().also { store.replaceAll(it) })
     val ledger: StateFlow<Ledger> = _ledger.asStateFlow()
@@ -727,6 +727,18 @@ class Pfcs(
         commit { store.replaceAll(data) }
         return Outcome.Done("BACKUP", "Backup restored: ${data.accounts.size} account(s), ${data.categories.size} categories, " +
             "${data.transactions.size} transaction(s), ${data.transfers.size} transfer(s), ${data.budget.size} budget record(s).")
+    }
+
+    /** Deletes every record and starts again with the PFCS 1.0 starting data. */
+    fun resetAll(confirmed: Set<Confirm> = emptySet()): Outcome {
+        if (Confirm.Delete !in confirmed) {
+            return Outcome.Ask(Confirm.Delete, "Delete all data",
+                "Delete all accounts, categories, transactions, transfers and budgets and start again " +
+                    "with the starting data?\n\nThis cannot be undone. Save a backup first if you may need the data.")
+        }
+        val fresh = initial()
+        commit { store.replaceAll(fresh) }
+        return Outcome.Done("RESET", "All data deleted. The app starts again with the starting data.")
     }
 
     companion object {

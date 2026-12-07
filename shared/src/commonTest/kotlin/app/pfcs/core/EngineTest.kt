@@ -311,3 +311,40 @@ class EngineTest {
         assertTrue(Fmt.date(LocalDate(2026, 3, 5)) == "05.03.2026")
     }
 }
+
+class PrefsTest {
+    @Test fun formatsFollowPrefs() {
+        try {
+            Fmt.apply(Prefs(dateStyle = DateStyle.YearMonthDay, numberStyle = NumberStyle.DotComma))
+            assertEquals("2026-03-05", Fmt.date(LocalDate(2026, 3, 5)))
+            assertEquals("1.234,56", Fmt.money(123456))
+            assertEquals(LocalDate(2026, 3, 5), Parse.date("2026-03-05"))
+            assertEquals(LocalDate(2026, 3, 5), Parse.date("05.03.2026"))
+            assertEquals(123400L, Parse.amount("1.234"))
+            assertEquals("12,50", Fmt.amountInput(1250))
+            Fmt.apply(Prefs(dateStyle = DateStyle.MonthDayYear))
+            assertEquals("03/05/2026", Fmt.date(LocalDate(2026, 3, 5)))
+            assertEquals(LocalDate(2026, 3, 5), Parse.date("3/5/2026"))
+            assertEquals(123400L, Parse.amount("1,234"))
+            assertEquals(1250L, Parse.amount("12,5"))
+        } finally {
+            Fmt.apply(Prefs())
+        }
+    }
+
+    @Test fun prefsRoundTripAndBadText() {
+        val p = Prefs(theme = ThemeMode.Dark, appLock = true, defaultAccountId = "ACC-002", defaultEntryType = EntryType.Income)
+        assertEquals(p, Prefs.decode(p.encode()))
+        assertEquals(Prefs(), Prefs.decode("not json"))
+        assertEquals(Prefs(), Prefs.decode(null))
+    }
+
+    @Test fun resetAllData() {
+        val p = Pfcs(InMemoryStore(), { LocalDateTime(2026, 1, 1, 9, 0) })
+        p.saveEntry(EntryInput(EntryType.Income, LocalDate(2026, 1, 2), 100, "ACC-001", categoryId = "CAT-INC-001"))
+        assertIs<Outcome.Ask>(p.resetAll())
+        assertIs<Outcome.Done>(p.resetAll(setOf(Confirm.Delete)))
+        assertEquals(0, p.ledger.value.transactions.size)
+        assertEquals(25, p.ledger.value.categories.size)
+    }
+}

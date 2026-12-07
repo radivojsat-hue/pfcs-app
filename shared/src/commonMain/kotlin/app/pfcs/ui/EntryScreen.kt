@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -28,19 +29,29 @@ import app.pfcs.core.Fmt
 import app.pfcs.core.Ledger
 import app.pfcs.core.Parse
 import app.pfcs.core.Pfcs
+import app.pfcs.core.Prefs
 import app.pfcs.core.Reports
 
 /** The TRANSACTIONS entry form: type tiles, then the fields that type needs. */
 @Composable
-fun EntryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: String?, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun EntryScreen(
+    pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: String?, onClose: () -> Unit, modifier: Modifier = Modifier,
+    prefs: Prefs = Prefs(),
+) {
     val tx = ledger.transaction(editId)
     val tr = ledger.transfer(editId)
     val cur = ledger.settings.baseCurrency
 
-    var type by rememberSaveable { mutableStateOf(tx?.let { EntryType.valueOf(it.type.name) } ?: if (tr != null) EntryType.Transfer else EntryType.Expense) }
+    var type by rememberSaveable { mutableStateOf(tx?.let { EntryType.valueOf(it.type.name) } ?: if (tr != null) EntryType.Transfer else prefs.defaultEntryType) }
     var date by rememberSaveable { mutableStateOf((tx?.date ?: tr?.date ?: today()).text()) }
     var amount by rememberSaveable { mutableStateOf((tx?.amount ?: tr?.amount)?.let { Fmt.amountInput(it) } ?: "") }
-    var account by rememberSaveable { mutableStateOf(tx?.accountId ?: tr?.fromAccountId ?: ledger.accounts.firstOrNull { it.isActive }?.id) }
+    var account by rememberSaveable {
+        mutableStateOf(
+            tx?.accountId ?: tr?.fromAccountId
+                ?: ledger.account(prefs.defaultAccountId)?.takeIf { it.isActive }?.id
+                ?: ledger.accounts.firstOrNull { it.isActive }?.id,
+        )
+    }
     var toAccount by rememberSaveable { mutableStateOf(tr?.toAccountId) }
     var category by rememberSaveable { mutableStateOf(tx?.categoryId ?: tr?.feeCategoryId) }
     var related by rememberSaveable { mutableStateOf(tx?.relatedId) }
@@ -85,8 +96,9 @@ fun EntryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: String?, onC
         if (type == EntryType.Transfer) {
             Picker("From account", accounts, account, { account = it })
             Picker("To account", accounts, toAccount, { toAccount = it })
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AmountField("Fee (optional)", fee, { fee = it }, Modifier.weight(1f))
+                InfoTip("Transfer fee", Help.FEE)
                 if (Parse.amount(fee)?.let { it > 0 } == true) {
                     Picker("Fee category", categories, category, { category = it }, Modifier.weight(1f),
                         emptyLabel = "Default: ${ledger.category(feeId)?.name}")
@@ -95,7 +107,10 @@ fun EntryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: String?, onC
         } else {
             Picker("Account", accounts, account, { account = it })
             if (type == EntryType.Refund) {
-                Picker("Refund of expense (optional)", refundable, related, { related = it }, emptyLabel = "No link")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Picker("Refund of expense (optional)", refundable, related, { related = it }, Modifier.weight(1f), emptyLabel = "No link")
+                    InfoTip("Linked refund", Help.REFUND)
+                }
             }
             if (type != EntryType.Refund || related == null) {
                 Picker(if (type == EntryType.Income) "Income category" else "Expense category", categories, category, { category = it })

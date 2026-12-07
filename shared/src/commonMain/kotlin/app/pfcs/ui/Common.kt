@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -198,7 +199,7 @@ fun AmountField(
         label = { Text(label) },
         singleLine = true,
         isError = isError || bad || (!allowEmpty && value.isBlank() && isError),
-        supportingText = if (bad) ({ Text("Use digits, e.g. 12.50") }) else null,
+        supportingText = if (bad) ({ Text("Use digits, e.g. ${Fmt.amountInput(1250)}") }) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier.fillMaxWidth(),
     )
@@ -211,13 +212,13 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
     val bad = value.isNotBlank() && Parse.date(value) == null
     OutlinedTextField(
         value = value,
-        onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' }) },
+        onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' || c == '/' || c == '-' }) },
         label = { Text(label) },
-        placeholder = { Text("dd.mm.yyyy") },
+        placeholder = { Text(Fmt.datePattern) },
         singleLine = true,
         isError = isError || bad,
-        supportingText = if (bad) ({ Text("Enter a date like 15.03.2026") }) else null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        supportingText = if (bad) ({ Text("Enter a date like ${Fmt.date(LocalDate(2026, 3, 15))}") }) else null,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
         trailingIcon = { IconButton(onClick = { picking = true }) { Icon(Icons.Filled.CalendarMonth, "Choose date") } },
         modifier = modifier.fillMaxWidth(),
     )
@@ -283,3 +284,20 @@ fun Tag(text: String, color: Color) {
 }
 
 fun LocalDate.text() = Fmt.date(this)
+
+/** A small (i) button that explains a field in a dialog. */
+@Composable
+fun InfoTip(title: String, text: String) {
+    var open by remember { mutableStateOf(false) }
+    IconButton(onClick = { open = true }) {
+        Icon(androidx.compose.material.icons.Icons.Outlined.Info, "About $title", tint = MaterialTheme.colorScheme.primary)
+    }
+    if (open) {
+        AlertDialog(
+            onDismissRequest = { open = false },
+            title = { Text(title) },
+            text = { Text(text) },
+            confirmButton = { TextButton(onClick = { open = false }) { Text("OK") } },
+        )
+    }
+}

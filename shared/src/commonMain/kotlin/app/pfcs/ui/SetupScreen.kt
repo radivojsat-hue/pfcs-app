@@ -43,8 +43,6 @@ import app.pfcs.core.Reports
 /** SETUP: General settings, Accounts, Categories, plus Backup. */
 @Composable
 fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, modifier: Modifier = Modifier) {
-    var currency by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.baseCurrency) }
-    var feeCat by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.transferFeeCategoryId) }
     // null = closed, "" = new, ID = edit
     var accountDialog by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryDialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -52,17 +50,6 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
     val cur = ledger.settings.baseCurrency
 
     ScreenColumn(modifier) {
-        SectionCard("GENERAL") {
-            Picker("Base currency", Defaults.CURRENCIES.map { Choice(it.first, "${it.first} – ${it.second}") }, currency, { currency = it })
-            if (ledger.hasFinancialData) {
-                Text("The currency is locked because records already exist.", style = MaterialTheme.typography.bodySmall)
-            }
-            Picker("Category for transfer fees",
-                Reports.sortedCategories(ledger).filter { it.type == CategoryType.Expense && it.isActive }.map { Choice(it.id, it.name) },
-                feeCat, { feeCat = it })
-            Button(onClick = { runner.run({ pfcs.saveSettings(currency ?: "", feeCat) }) }) { Text("Save settings") }
-        }
-
         SectionCard("ACCOUNTS") {
             Reports.allBalances(ledger).forEach { b ->
                 Row(
@@ -102,25 +89,8 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
             }
         }
 
-        SectionCard("BACKUP") {
-            Text("Save all data to a file (for a new phone or as a safety copy), or restore it from such a file. " +
-                "Restoring replaces everything in the app.", style = MaterialTheme.typography.bodySmall)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { platform.saveFile("PFCS-backup-${today()}.json", pfcs.exportBackup()) }, modifier = Modifier.weight(1f)) {
-                    Text("Save backup")
-                }
-                OutlinedButton(onClick = {
-                    platform.openFile { text ->
-                        runner.run({ c ->
-                            if (app.pfcs.core.Confirm.Restore !in c) Outcome.Ask(app.pfcs.core.Confirm.Restore, "Restore backup",
-                                "Replace all data in the app with the data from this file?")
-                            else pfcs.importBackup(text)
-                        })
-                    }
-                }, modifier = Modifier.weight(1f)) { Text("Restore backup") }
-            }
-        }
-        Text("PFCS for Android · version 0.1", style = MaterialTheme.typography.labelSmall)
+        Text("Currency, backup and other options are in Settings (gear icon at the top).",
+            style = MaterialTheme.typography.bodySmall)
     }
 
     accountDialog?.let { id -> AccountDialog(pfcs, ledger, runner, id.ifEmpty { null }) { accountDialog = null } }

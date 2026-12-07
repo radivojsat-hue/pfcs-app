@@ -68,5 +68,7 @@ class ScreenshotTest {
         shot("5-budget") { BudgetScreen(p, l, it, jan, {}) }
         shot("6-setup") { SetupScreen(p, l, it, platform) }
         shot("7-app") { PfcsApp(p, platform) }
+        shot("8-settings") { SettingsScreen(p, l, it, platform, app.pfcs.core.Prefs(), {}, {}) }
+        shot("9-help") { HelpScreen() }
     }
 }

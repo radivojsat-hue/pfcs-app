@@ -59,7 +59,10 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
                 Stat("ACTUAL", actual, Modifier.weight(1f))
                 Stat("LEFT", planned - actual, Modifier.weight(1f), if (planned - actual < 0) ExpenseColor else IncomeColor)
             }
-            Text("Amounts in $cur. Empty = Not budgeted, 0 = budget of zero.", style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Amounts in $cur. Empty = Not budgeted, 0 = budget of zero.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                InfoTip("Budget", Help.BUDGET)
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = {
