@@ -22,7 +22,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.pfcs.core.L
+import app.pfcs.core.AppLanguage
 import app.pfcs.core.CategoryType
+import app.pfcs.core.label
 import app.pfcs.core.Confirm
 import app.pfcs.core.DateStyle
 import app.pfcs.core.Defaults
@@ -52,52 +55,55 @@ fun SettingsScreen(
     var feeCat by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.transferFeeCategoryId) }
 
     ScreenColumn(modifier) {
-        SectionCard("APPEARANCE") {
-            Text("Theme", style = MaterialTheme.typography.labelLarge)
+        SectionCard(L("APPEARANCE", "IZGLED")) {
+            Picker(L("Language", "Jezik"), AppLanguage.entries.map { Choice(it.name, it.label()) }, prefs.language.name, { v ->
+                v?.let { val c = AppLanguage.valueOf(it); onPrefs(prefs.copy(language = c)); platform.setAppLanguage(c) }
+            })
+            Text(L("Theme", "Tema"), style = MaterialTheme.typography.labelLarge)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 ThemeMode.entries.forEachIndexed { i, t ->
                     SegmentedButton(
                         selected = prefs.theme == t,
                         onClick = { onPrefs(prefs.copy(theme = t)) },
                         shape = SegmentedButtonDefaults.itemShape(i, ThemeMode.entries.size),
-                    ) { Text(t.label, maxLines = 1) }
+                    ) { Text(t.label(), maxLines = 1) }
                 }
             }
         }
 
-        SectionCard("FORMATS") {
-            Picker("Date format", DateStyle.entries.map { Choice(it.name, it.label) }, prefs.dateStyle.name,
+        SectionCard(L("FORMATS", "FORMATI")) {
+            Picker(L("Date format", "Format datuma"), DateStyle.entries.map { Choice(it.name, it.label) }, prefs.dateStyle.name,
                 { it?.let { onPrefs(prefs.copy(dateStyle = DateStyle.valueOf(it))) } })
-            Picker("Number format", NumberStyle.entries.map { Choice(it.name, it.label) }, prefs.numberStyle.name,
+            Picker(L("Number format", "Format brojeva"), NumberStyle.entries.map { Choice(it.name, it.label) }, prefs.numberStyle.name,
                 { it?.let { onPrefs(prefs.copy(numberStyle = NumberStyle.valueOf(it))) } })
-            Text("Example: ${Fmt.date(today())} · ${Fmt.money(123456, ledger.settings.baseCurrency)}",
+            Text(L("Example: ", "Primjer: ") + "${Fmt.date(today())} · ${Fmt.money(123456, ledger.settings.baseCurrency)}",
                 style = MaterialTheme.typography.bodySmall)
         }
 
-        SectionCard("NEW ENTRIES") {
-            Picker("Type to start with", EntryType.entries.map { Choice(it.name, it.name) }, prefs.defaultEntryType.name,
+        SectionCard(L("NEW ENTRIES", "NOVI UNOSI")) {
+            Picker(L("Type to start with", "Početni tip unosa"), EntryType.entries.map { Choice(it.name, it.label()) }, prefs.defaultEntryType.name,
                 { it?.let { onPrefs(prefs.copy(defaultEntryType = EntryType.valueOf(it))) } })
-            Picker("Account to start with", ledger.accounts.filter { it.isActive }.map { Choice(it.id, it.name) },
+            Picker(L("Account to start with", "Početni račun"), ledger.accounts.filter { it.isActive }.map { Choice(it.id, it.name) },
                 prefs.defaultAccountId?.takeIf { ledger.account(it)?.isActive == true },
-                { onPrefs(prefs.copy(defaultAccountId = it)) }, emptyLabel = "First active account")
+                { onPrefs(prefs.copy(defaultAccountId = it)) }, emptyLabel = L("First active account", "Prvi aktivni račun"))
         }
 
-        SectionCard("MONEY") {
-            Picker("Base currency", Defaults.CURRENCIES.map { Choice(it.first, "${it.first} – ${it.second}") }, currency, { currency = it })
+        SectionCard(L("MONEY", "NOVAC")) {
+            Picker(L("Base currency", "Osnovna valuta"), Defaults.CURRENCIES.map { Choice(it.first, "${it.first} – ${Defaults.currencyName(it.first)}") }, currency, { currency = it })
             if (ledger.hasFinancialData) {
-                Text("The currency is locked because records already exist.", style = MaterialTheme.typography.bodySmall)
+                Text(L("The currency is locked because records already exist.", "Valuta je zaključana jer već postoje zapisi."), style = MaterialTheme.typography.bodySmall)
             }
-            Picker("Category for transfer fees",
+            Picker(L("Category for transfer fees", "Kategorija za provizije"),
                 Reports.sortedCategories(ledger).filter { it.type == CategoryType.Expense && it.isActive }.map { Choice(it.id, it.name) },
                 feeCat, { feeCat = it })
-            Button(onClick = { runner.run({ pfcs.saveSettings(currency ?: "", feeCat) }) }) { Text("Save") }
+            Button(onClick = { runner.run({ pfcs.saveSettings(currency ?: "", feeCat) }) }) { Text(L("Save", "Sačuvaj")) }
         }
 
-        SectionCard("SECURITY") {
+        SectionCard(L("SECURITY", "SIGURNOST")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Lock the app", fontWeight = FontWeight.SemiBold)
-                    Text("Ask for fingerprint, face or the phone PIN when the app opens. Theme System follows the phone.", style = MaterialTheme.typography.bodySmall)
+                    Text(L("Lock the app", "Zaključavanje aplikacije"), fontWeight = FontWeight.SemiBold)
+                    Text(L("Ask for fingerprint, face or the phone PIN when the app opens.", "Traži otisak prsta, lice ili PIN telefona pri otvaranju aplikacije."), style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(
                     checked = prefs.appLock,
@@ -105,8 +111,8 @@ fun SettingsScreen(
                         if (!on) {
                             onPrefs(prefs.copy(appLock = false))
                         } else if (!platform.canLock) {
-                            runner.dialog = DialogState("Lock the app",
-                                "This phone has no screen lock. Set a PIN, pattern or fingerprint in the phone's settings first.")
+                            runner.dialog = DialogState(L("Lock the app", "Zaključavanje aplikacije"),
+                                L("This phone has no screen lock. Set a PIN, pattern or fingerprint in the phone's settings first.", "Telefon nema zaključavanje ekrana. Prvo postavi PIN, uzorak ili otisak u postavkama telefona."))
                         } else {
                             // Check once that it works, so nobody locks themselves out.
                             platform.authenticate { ok -> if (ok) onPrefs(prefs.copy(appLock = true)) }
@@ -116,35 +122,37 @@ fun SettingsScreen(
             }
         }
 
-        SectionCard("DATA") {
-            Text("All data is stored only on this phone. Save a backup to keep a copy or move to a new phone. " +
-                "Restoring replaces everything in the app.", style = MaterialTheme.typography.bodySmall)
+        SectionCard(L("DATA", "PODACI")) {
+            Text(L("All data is stored only on this phone. Save a backup to keep a copy or move to a new phone. " +
+                "Restoring replaces everything in the app.",
+                "Svi podaci su samo na ovom telefonu. Sačuvaj rezervnu kopiju da imaš primjerak ili da pređeš na novi telefon. " +
+                "Vraćanje kopije zamjenjuje sve u aplikaciji."), style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { platform.saveFile("PFCS-backup-${today()}.json", pfcs.exportBackup()) }, modifier = Modifier.weight(1f)) {
-                    Text("Save backup")
+                    Text(L("Save backup", "Sačuvaj kopiju"))
                 }
                 OutlinedButton(onClick = {
                     platform.openFile { text ->
                         runner.run({ c ->
-                            if (Confirm.Restore !in c) Outcome.Ask(Confirm.Restore, "Restore backup",
-                                "Replace all data in the app with the data from this file?")
+                            if (Confirm.Restore !in c) Outcome.Ask(Confirm.Restore, L("Restore backup", "Vrati kopiju"),
+                                L("Replace all data in the app with the data from this file?", "Zamijeniti sve podatke u aplikaciji podacima iz ovog fajla?"))
                             else pfcs.importBackup(text)
                         })
                     }
-                }, modifier = Modifier.weight(1f)) { Text("Restore backup") }
+                }, modifier = Modifier.weight(1f)) { Text(L("Restore backup", "Vrati kopiju")) }
             }
             OutlinedButton(
                 onClick = { runner.run({ pfcs.resetAll(it) }) },
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = ExpenseColor),
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Delete all data") }
+            ) { Text(L("Delete all data", "Obriši sve podatke")) }
         }
 
-        SectionCard("ABOUT") {
+        SectionCard(L("ABOUT", "O APLIKACIJI")) {
             Text("PFCS · Personal Finance Control System", fontWeight = FontWeight.SemiBold)
-            Text("Version ${platform.appVersion}", style = MaterialTheme.typography.bodySmall)
-            Text("Works offline. No account, no ads, no tracking.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = onHelp) { Text("Open Help") }
+            Text(L("Version ", "Verzija ") + platform.appVersion, style = MaterialTheme.typography.bodySmall)
+            Text(L("Works offline. No account needed.", "Radi bez interneta. Nalog nije potreban."), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = onHelp) { Text(L("Open Help", "Otvori pomoć")) }
         }
     }
 }

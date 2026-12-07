@@ -121,15 +121,17 @@ class Pfcs(
     // ------------------------------------------------------------------
 
     fun saveEntry(input: EntryInput, confirmed: Set<Confirm> = emptySet()): Outcome {
-        val type = input.type ?: return Outcome.Rejected("Select a transaction type first.", Field.Type)
+        val type = input.type ?: return Outcome.Rejected(L("Select a transaction type first.", "Prvo izaberi tip unosa."), Field.Type)
         val editId = input.editId?.trim()?.ifEmpty { null }
         if (editId != null) {
             val original = storedType(editId)
-                ?: return Outcome.Rejected("$editId was not found any more. The form leaves edit mode.")
+                ?: return Outcome.Rejected(L("$editId was not found any more. The form leaves edit mode.", "$editId više ne postoji. Obrazac izlazi iz izmjene."))
             if (original != type) {
                 return Outcome.Rejected(
-                    "You are editing $editId ($original). The type cannot be changed to $type.\n" +
-                        "Set the type back, or Void it and enter a new transaction.", Field.Type,
+                    L("You are editing $editId (${original.label()}). The type cannot be changed to ${type.label()}.\n" +
+                        "Set the type back, or Void it and enter a new transaction.",
+                        "Mijenjaš $editId (${original.label()}). Tip se ne može promijeniti u ${type.label()}.\n" +
+                        "Vrati prethodni tip, ili poništi zapis i unesi novi."), Field.Type,
                 )
             }
         }
@@ -142,22 +144,23 @@ class Pfcs(
 
     private fun saveSimple(type: TxType, input: EntryInput, editId: String?, confirmed: Set<Confirm>): Outcome {
         val catType = if (type == TxType.Income) CategoryType.Income else CategoryType.Expense
-        val article = if (catType == CategoryType.Income) "an Income" else "an Expense"
+        val article = if (catType == CategoryType.Income) L("an Income", "prihoda") else L("an Expense", "troška")
         val editing = editId?.let { l.transaction(it) }
         if (editId != null) {
-            if (editing == null) return Outcome.Rejected("$editId was not found.")
-            if (editing.isVoided) return Outcome.Rejected("$editId is voided. Restore it first if you want to change it.")
+            if (editing == null) return Outcome.Rejected(L("$editId was not found.", "$editId nije pronađen."))
+            if (editing.isVoided) return Outcome.Rejected(L("$editId is voided. Restore it first if you want to change it.", "$editId je poništen. Prvo ga vrati ako želiš da ga mijenjaš."))
         }
 
-        val date = input.date ?: return Outcome.Rejected("Enter a valid date, for example 15.03.2026.", Field.Date)
+        val date = input.date ?: return Outcome.Rejected(L("Enter a valid date, for example ${Fmt.date(LocalDate(2026, 3, 15))}.", "Unesi ispravan datum, na primjer ${Fmt.date(LocalDate(2026, 3, 15))}."), Field.Date)
         val amount = input.amount?.takeIf { it > 0 }
-            ?: return Outcome.Rejected("Enter an amount greater than zero.", Field.Amount)
+            ?: return Outcome.Rejected(L("Enter an amount greater than zero.", "Unesi iznos veći od nule."), Field.Amount)
 
-        val acc = l.account(input.accountId) ?: return Outcome.Rejected("Select an account.", Field.Account)
-        if (!acc.isActive) return Outcome.Rejected("Account '${acc.name}' is inactive. Select an active account.", Field.Account)
+        val acc = l.account(input.accountId) ?: return Outcome.Rejected(L("Select an account.", "Izaberi račun."), Field.Account)
+        if (!acc.isActive) return Outcome.Rejected(L("Account '${acc.name}' is inactive. Select an active account.", "Račun '${acc.name}' nije aktivan. Izaberi aktivan račun."), Field.Account)
         if (date < acc.openingDate) {
             return Outcome.Rejected(
-                "The date cannot be earlier than the opening balance date of ${acc.name} (${Fmt.date(acc.openingDate)}).",
+                L("The date cannot be earlier than the opening balance date of ${acc.name} (${Fmt.date(acc.openingDate)}).",
+                    "Datum ne može biti prije datuma početnog stanja računa ${acc.name} (${Fmt.date(acc.openingDate)})."),
                 Field.Date,
             )
         }
@@ -172,37 +175,41 @@ class Pfcs(
         if (relatedId != null) {
             // Linked refund: the original expense sets the rules.
             val rel = l.transaction(relatedId)
-                ?: return Outcome.Rejected("The related expense $relatedId was not found.", Field.RelatedExpense)
+                ?: return Outcome.Rejected(L("The related expense $relatedId was not found.", "Povezani trošak $relatedId nije pronađen."), Field.RelatedExpense)
             if (rel.type != TxType.Expense || rel.isVoided) {
-                return Outcome.Rejected("$relatedId is not an active Expense, so a refund cannot be linked to it.", Field.RelatedExpense)
+                return Outcome.Rejected(L("$relatedId is not an active Expense, so a refund cannot be linked to it.", "$relatedId nije aktivan trošak, pa se povrat ne može povezati s njim."), Field.RelatedExpense)
             }
             if (date < rel.date) {
                 return Outcome.Rejected(
-                    "A refund cannot be dated before the expense it refunds ($relatedId, ${Fmt.date(rel.date)}).", Field.Date,
+                    L("A refund cannot be dated before the expense it refunds ($relatedId, ${Fmt.date(rel.date)}).",
+                        "Povrat ne može imati datum prije troška koji vraća ($relatedId, ${Fmt.date(rel.date)})."), Field.Date,
                 )
             }
             leftToRefund = rel.amount - linkedRefundTotal(rel.id, excludeId = editId)
             if (amount > leftToRefund) {
                 return Outcome.Rejected(
-                    "The refund (${Fmt.money(amount)}) is larger than what is left to refund for $relatedId " +
-                        "(${Fmt.money(leftToRefund)}).", Field.Amount,
+                    L("The refund (${Fmt.money(amount)}) is larger than what is left to refund for $relatedId " +
+                        "(${Fmt.money(leftToRefund)}).",
+                        "Povrat (${Fmt.money(amount)}) je veći od iznosa koji je ostao za povrat za $relatedId " +
+                        "(${Fmt.money(leftToRefund)})."), Field.Amount,
                 )
             }
             val chosen = input.categoryId?.ifEmpty { null }
             if (chosen != null && !chosen.equals(rel.categoryId, ignoreCase = true) && Confirm.RefundCategory !in confirmed) {
                 val name = l.category(rel.categoryId)?.name ?: rel.categoryId
                 return Outcome.Ask(
-                    Confirm.RefundCategory, "Refund category",
-                    "A linked refund uses the category of the original expense: $name.\n\nUse $name for this refund?",
+                    Confirm.RefundCategory, L("Refund category", "Kategorija povrata"),
+                    L("A linked refund uses the category of the original expense: $name.\n\nUse $name for this refund?",
+                        "Povezani povrat koristi kategoriju originalnog troška: $name.\n\nKoristiti $name za ovaj povrat?"),
                 )
             }
             categoryId = rel.categoryId
         } else {
-            val cat = l.category(input.categoryId) ?: return Outcome.Rejected("Select $article category.", Field.Category)
+            val cat = l.category(input.categoryId) ?: return Outcome.Rejected(L("Select $article category.", "Izaberi kategoriju $article."), Field.Category)
             if (cat.type != catType) {
-                return Outcome.Rejected("'${cat.name}' is not $article category. Select a category from the list.", Field.Category)
+                return Outcome.Rejected(L("'${cat.name}' is not $article category. Select a category from the list.", "'${cat.name}' nije kategorija $article. Izaberi kategoriju sa liste."), Field.Category)
             }
-            if (!cat.isActive) return Outcome.Rejected("Category '${cat.name}' is inactive. Select an active category.", Field.Category)
+            if (!cat.isActive) return Outcome.Rejected(L("Category '${cat.name}' is inactive. Select an active category.", "Kategorija '${cat.name}' nije aktivna. Izaberi aktivnu kategoriju."), Field.Category)
             categoryId = cat.id
         }
 
@@ -210,8 +217,10 @@ class Pfcs(
         if (type == TxType.Expense && categoryId.equals(l.settings.transferFeeCategoryId, ignoreCase = true)) {
             val name = l.category(categoryId)?.name ?: categoryId
             return Outcome.Rejected(
-                "'$name' is used only for fees that are part of a Transfer.\n" +
-                    "Record the fee together with the transfer, or choose another Expense category.", Field.Category,
+                L("'$name' is used only for fees that are part of a Transfer.\n" +
+                    "Record the fee together with the transfer, or choose another Expense category.",
+                    "'$name' se koristi samo za provizije koje su dio prenosa.\n" +
+                    "Unesi proviziju zajedno sa prenosom, ili izaberi drugu kategoriju troška."), Field.Category,
             )
         }
 
@@ -221,20 +230,23 @@ class Pfcs(
             if (refunded > 0) {
                 if (amount < refunded) {
                     return Outcome.Rejected(
-                        "${editing.id} already has refunds of ${Fmt.money(refunded)}. The amount cannot be lower than that.",
+                        L("${editing.id} already has refunds of ${Fmt.money(refunded)}. The amount cannot be lower than that.",
+                            "${editing.id} već ima povrate od ${Fmt.money(refunded)}. Iznos ne može biti manji od toga."),
                         Field.Amount,
                     )
                 }
                 if (!categoryId.equals(editing.categoryId, ignoreCase = true)) {
                     return Outcome.Rejected(
-                        "${editing.id} has linked refunds, so its category cannot be changed (refunds use the same category).",
+                        L("${editing.id} has linked refunds, so its category cannot be changed (refunds use the same category).",
+                            "${editing.id} ima povezane povrate, pa mu se kategorija ne može promijeniti (povrati koriste istu kategoriju)."),
                         Field.Category,
                     )
                 }
                 val firstRefund = activeRefunds(editing.id).minOfOrNull { it.date }
                 if (firstRefund != null && date > firstRefund) {
                     return Outcome.Rejected(
-                        "The date cannot be after the first linked refund (${Fmt.date(firstRefund)}).", Field.Date,
+                        L("The date cannot be after the first linked refund (${Fmt.date(firstRefund)}).",
+                            "Datum ne može biti poslije prvog povezanog povrata (${Fmt.date(firstRefund)})."), Field.Date,
                     )
                 }
             }
@@ -248,9 +260,11 @@ class Pfcs(
             }
             if (dup) {
                 return Outcome.Ask(
-                    Confirm.Duplicate, "Possible duplicate",
-                    "An active $type with the same date, account, category, amount, payee and description already exists.\n\n" +
+                    Confirm.Duplicate, L("Possible duplicate", "Mogući duplikat"),
+                    L("An active $type with the same date, account, category, amount, payee and description already exists.\n\n" +
                         "Save another identical transaction?",
+                        "Već postoji aktivan unos (${type.label()}) sa istim datumom, računom, kategorijom, iznosom, primaocem i opisom.\n\n" +
+                        "Sačuvati još jedan isti unos?"),
                 )
             }
         }
@@ -265,30 +279,34 @@ class Pfcs(
         commit { store.upsertTransaction(record) }
 
         val bal = Reports.balance(l, acc.id)
-        var msg = "$type ${if (editing != null) "updated" else "saved"}.\n\n" +
+        var msg = L("$type ${if (editing != null) "updated" else "saved"}.\n\n" +
             "ID: $id\nDate: ${Fmt.date(date)}\nAccount: ${acc.name}\nAmount: ${Fmt.money(amount)}$cur\n\n" +
-            "New balance of ${acc.name}: ${Fmt.money(bal)}$cur"
-        if (relatedId != null) msg += "\nLinked to ${record.relatedId}. Left to refund: ${Fmt.money(leftToRefund - amount)}$cur"
-        val warning = if (bal < 0) "Warning: the balance of ${acc.name} is below zero." else null
+            "New balance of ${acc.name}: ${Fmt.money(bal)}$cur",
+            "${type.label()} ${if (editing != null) "izmijenjen" else "sačuvan"}.\n\n" +
+            "ID: $id\nDatum: ${Fmt.date(date)}\nRačun: ${acc.name}\nIznos: ${Fmt.money(amount)}$cur\n\n" +
+            "Novo stanje računa ${acc.name}: ${Fmt.money(bal)}$cur")
+        if (relatedId != null) msg += L("\nLinked to ${record.relatedId}. Left to refund: ${Fmt.money(leftToRefund - amount)}$cur",
+            "\nPovezano sa ${record.relatedId}. Ostalo za povrat: ${Fmt.money(leftToRefund - amount)}$cur")
+        val warning = if (bal < 0) L("Warning: the balance of ${acc.name} is below zero.", "Upozorenje: stanje računa ${acc.name} je ispod nule.") else null
         return Outcome.Done(id, msg, warning)
     }
 
     private fun saveTransfer(input: EntryInput, editId: String?, confirmed: Set<Confirm>): Outcome {
         val editing = editId?.let { l.transfer(it) }
         if (editId != null) {
-            if (editing == null) return Outcome.Rejected("$editId was not found.")
-            if (editing.isVoided) return Outcome.Rejected("$editId is voided. Restore it first if you want to change it.")
+            if (editing == null) return Outcome.Rejected(L("$editId was not found.", "$editId nije pronađen."))
+            if (editing.isVoided) return Outcome.Rejected(L("$editId is voided. Restore it first if you want to change it.", "$editId je poništen. Prvo ga vrati ako želiš da ga mijenjaš."))
         }
-        val date = input.date ?: return Outcome.Rejected("Enter a valid date, for example 15.03.2026.", Field.Date)
+        val date = input.date ?: return Outcome.Rejected(L("Enter a valid date, for example ${Fmt.date(LocalDate(2026, 3, 15))}.", "Unesi ispravan datum, na primjer ${Fmt.date(LocalDate(2026, 3, 15))}."), Field.Date)
         val amount = input.amount?.takeIf { it > 0 }
-            ?: return Outcome.Rejected("Enter the amount to transfer (greater than zero).", Field.Amount)
+            ?: return Outcome.Rejected(L("Enter the amount to transfer (greater than zero).", "Unesi iznos prenosa (veći od nule)."), Field.Amount)
         val fee = input.fee ?: 0
-        if (fee < 0) return Outcome.Rejected("Enter the transfer fee as 0 or more, or leave it empty if there is no fee.", Field.Fee)
+        if (fee < 0) return Outcome.Rejected(L("Enter the transfer fee as 0 or more, or leave it empty if there is no fee.", "Unesi proviziju kao 0 ili više, ili ostavi prazno ako je nema."), Field.Fee)
 
-        if (input.accountId.isNullOrEmpty()) return Outcome.Rejected("Select the account the money leaves (From account).", Field.Account)
-        if (input.toAccountId.isNullOrEmpty()) return Outcome.Rejected("Select the account that receives the money (To account).", Field.ToAccount)
+        if (input.accountId.isNullOrEmpty()) return Outcome.Rejected(L("Select the account the money leaves (From account).", "Izaberi račun sa kojeg novac odlazi (Sa računa)."), Field.Account)
+        if (input.toAccountId.isNullOrEmpty()) return Outcome.Rejected(L("Select the account that receives the money (To account).", "Izaberi račun koji prima novac (Na račun)."), Field.ToAccount)
         if (input.accountId.equals(input.toAccountId, ignoreCase = true)) {
-            return Outcome.Rejected("From account and To account must be different.", Field.ToAccount)
+            return Outcome.Rejected(L("From account and To account must be different.", "Računi Sa i Na moraju biti različiti."), Field.ToAccount)
         }
         val from = checkAccountForDate(input.accountId, date, Field.Account).let { it.second ?: return it.first!! }
         val to = checkAccountForDate(input.toAccountId, date, Field.ToAccount).let { it.second ?: return it.first!! }
@@ -298,13 +316,13 @@ class Pfcs(
             val chosen = input.categoryId?.ifEmpty { null }
             feeCategory = if (chosen == null) {
                 l.category(l.settings.transferFeeCategoryId)
-                    ?: return Outcome.Rejected("Select the fee category (an Expense category).", Field.Category)
+                    ?: return Outcome.Rejected(L("Select the fee category (an Expense category).", "Izaberi kategoriju provizije (kategoriju troška)."), Field.Category)
             } else {
                 val c = l.category(chosen)
                 if (c == null || c.type != CategoryType.Expense) {
-                    return Outcome.Rejected("'${c?.name ?: chosen}' is not an Expense category. Select the fee category from the list.", Field.Category)
+                    return Outcome.Rejected(L("'${c?.name ?: chosen}' is not an Expense category. Select the fee category from the list.", "'${c?.name ?: chosen}' nije kategorija troška. Izaberi kategoriju provizije sa liste."), Field.Category)
                 }
-                if (!c.isActive) return Outcome.Rejected("Category '${c.name}' is inactive. Select an active category.", Field.Category)
+                if (!c.isActive) return Outcome.Rejected(L("Category '${c.name}' is inactive. Select an active category.", "Kategorija '${c.name}' nije aktivna. Izaberi aktivnu kategoriju."), Field.Category)
                 c
             }
         }
@@ -320,9 +338,11 @@ class Pfcs(
             }
             if (dup) {
                 return Outcome.Ask(
-                    Confirm.Duplicate, "Possible duplicate",
-                    "An active transfer with the same date, accounts, amount, fee and description already exists.\n\n" +
+                    Confirm.Duplicate, L("Possible duplicate", "Mogući duplikat"),
+                    L("An active transfer with the same date, accounts, amount, fee and description already exists.\n\n" +
                         "Save another identical transfer?",
+                        "Već postoji aktivan prenos sa istim datumom, računima, iznosom, provizijom i opisom.\n\n" +
+                        "Sačuvati još jedan isti prenos?"),
                 )
             }
         }
@@ -338,21 +358,25 @@ class Pfcs(
 
         val fromBal = Reports.balance(l, from.id)
         val toBal = Reports.balance(l, to.id)
-        var msg = "Transfer ${if (editing != null) "updated" else "saved"}.\n\nID: $id\nDate: ${Fmt.date(date)}\n" +
-            "From ${from.name} to ${to.name}: ${Fmt.money(amount)}$cur"
-        if (fee > 0) msg += "\nFee: ${Fmt.money(fee)}$cur (${feeCategory!!.name})"
-        msg += "\n\nNew balance of ${from.name}: ${Fmt.money(fromBal)}$cur\nNew balance of ${to.name}: ${Fmt.money(toBal)}$cur"
-        val warning = if (fromBal < 0) "Warning: the balance of ${from.name} is below zero." else null
+        var msg = L("Transfer ${if (editing != null) "updated" else "saved"}.\n\nID: $id\nDate: ${Fmt.date(date)}\n" +
+            "From ${from.name} to ${to.name}: ${Fmt.money(amount)}$cur",
+            "Prenos ${if (editing != null) "izmijenjen" else "sačuvan"}.\n\nID: $id\nDatum: ${Fmt.date(date)}\n" +
+            "Sa ${from.name} na ${to.name}: ${Fmt.money(amount)}$cur")
+        if (fee > 0) msg += L("\nFee: ", "\nProvizija: ") + "${Fmt.money(fee)}$cur (${feeCategory!!.name})"
+        msg += L("\n\nNew balance of ${from.name}: ${Fmt.money(fromBal)}$cur\nNew balance of ${to.name}: ${Fmt.money(toBal)}$cur",
+            "\n\nNovo stanje računa ${from.name}: ${Fmt.money(fromBal)}$cur\nNovo stanje računa ${to.name}: ${Fmt.money(toBal)}$cur")
+        val warning = if (fromBal < 0) L("Warning: the balance of ${from.name} is below zero.", "Upozorenje: stanje računa ${from.name} je ispod nule.") else null
         return Outcome.Done(id, msg, warning)
     }
 
     /** Account must exist, be active and have an opening date on or before the date. */
     private fun checkAccountForDate(id: String?, date: LocalDate, field: Field): Pair<Outcome?, Account?> {
-        val acc = l.account(id) ?: return Outcome.Rejected("Account '$id' was not found.", field) to null
-        if (!acc.isActive) return Outcome.Rejected("Account '${acc.name}' is inactive. Select an active account.", field) to null
+        val acc = l.account(id) ?: return Outcome.Rejected(L("Account '$id' was not found.", "Račun '$id' nije pronađen."), field) to null
+        if (!acc.isActive) return Outcome.Rejected(L("Account '${acc.name}' is inactive. Select an active account.", "Račun '${acc.name}' nije aktivan. Izaberi aktivan račun."), field) to null
         if (date < acc.openingDate) {
             return Outcome.Rejected(
-                "The date cannot be earlier than the opening balance date of ${acc.name} (${Fmt.date(acc.openingDate)}).",
+                L("The date cannot be earlier than the opening balance date of ${acc.name} (${Fmt.date(acc.openingDate)}).",
+                    "Datum ne može biti prije datuma početnog stanja računa ${acc.name} (${Fmt.date(acc.openingDate)})."),
                 Field.Date,
             ) to null
         }
@@ -381,21 +405,24 @@ class Pfcs(
     fun void(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
         val tx = l.transaction(id)
         val tr = l.transfer(id)
-        if (tx == null && tr == null) return Outcome.Rejected("$id was not found.")
-        if (tx?.isVoided == true || tr?.isVoided == true) return Outcome.Rejected("$id is already voided.")
+        if (tx == null && tr == null) return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
+        if (tx?.isVoided == true || tr?.isVoided == true) return Outcome.Rejected(L("$id is already voided.", "$id je već poništen."))
         if (tx != null && tx.type == TxType.Expense) {
             val refunds = activeRefunds(tx.id)
             if (refunds.isNotEmpty()) {
                 return Outcome.Rejected(
-                    "${tx.id} has active refunds linked to it: ${refunds.joinToString(", ") { it.id }}.\nVoid those refunds first.",
+                    L("${tx.id} has active refunds linked to it: ${refunds.joinToString(", ") { it.id }}.\nVoid those refunds first.",
+                        "${tx.id} ima aktivne povezane povrate: ${refunds.joinToString(", ") { it.id }}.\nPrvo poništi te povrate."),
                 )
             }
         }
         if (Confirm.Void !in confirmed) {
             return Outcome.Ask(
-                Confirm.Void, "Void $id",
-                "Void this transaction?\n\n${summary(id)}\n\n" +
+                Confirm.Void, L("Void $id", "Poništi $id"),
+                L("Void this transaction?\n\n${summary(id)}\n\n" +
                     "It stays in the history as Voided and is no longer counted in balances and totals.",
+                    "Poništiti ovaj unos?\n\n${summary(id)}\n\n" +
+                    "Ostaje u istoriji kao poništen i više se ne računa u stanja i zbirove."),
             )
         }
         val stamp = now()
@@ -403,15 +430,15 @@ class Pfcs(
             if (tx != null) store.upsertTransaction(tx.copy(isVoided = true, updatedAt = stamp))
             else store.upsertTransfer(tr!!.copy(isVoided = true, updatedAt = stamp))
         }
-        return balanceOutcome(id, "$id voided.")
+        return balanceOutcome(id, L("$id voided.", "$id poništen."))
     }
 
     fun restore(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
         val tx = l.transaction(id)
         val tr = l.transfer(id)
-        if (tx == null && tr == null) return Outcome.Rejected("$id was not found.")
+        if (tx == null && tr == null) return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
         if (tx?.isVoided == false || tr?.isVoided == false) {
-            return Outcome.Rejected("$id is active; there is nothing to restore.")
+            return Outcome.Rejected(L("$id is active; there is nothing to restore.", "$id je aktivan; nema šta da se vrati."))
         }
         val problem: String? = if (tr != null) {
             inactiveAccountProblem(tr.fromAccountId) ?: inactiveAccountProblem(tr.toAccountId)
@@ -421,20 +448,21 @@ class Pfcs(
                 if (tx.type != TxType.Refund || relId == null) return@run null
                 val rel = l.transaction(relId)
                 when {
-                    rel == null -> "The related expense $relId no longer exists."
-                    rel.isVoided -> "The related expense $relId is voided. Restore it first."
+                    rel == null -> L("The related expense $relId no longer exists.", "Povezani trošak $relId više ne postoji.")
+                    rel.isVoided -> L("The related expense $relId is voided. Restore it first.", "Povezani trošak $relId je poništen. Prvo njega vrati.")
                     else -> {
                         val left = rel.amount - linkedRefundTotal(rel.id)
-                        if (tx.amount > left) "Restoring would refund more than $relId allows (left: ${Fmt.money(left)})." else null
+                        if (tx.amount > left) L("Restoring would refund more than $relId allows (left: ${Fmt.money(left)}).", "Vraćanjem bi povrat bio veći nego što $relId dozvoljava (ostalo: ${Fmt.money(left)}).") else null
                     }
                 }
             }
         }
-        if (problem != null) return Outcome.Rejected("$id cannot be restored.\n$problem")
+        if (problem != null) return Outcome.Rejected(L("$id cannot be restored.\n$problem", "$id se ne može vratiti.\n$problem"))
         if (Confirm.Restore !in confirmed) {
             return Outcome.Ask(
-                Confirm.Restore, "Restore $id",
-                "Restore this transaction?\n\n${summary(id)}\n\nIt will be counted in balances and totals again.",
+                Confirm.Restore, L("Restore $id", "Vrati $id"),
+                L("Restore this transaction?\n\n${summary(id)}\n\nIt will be counted in balances and totals again.",
+                    "Vratiti ovaj unos?\n\n${summary(id)}\n\nPonovo će se računati u stanja i zbirove."),
             )
         }
         val stamp = now()
@@ -442,30 +470,30 @@ class Pfcs(
             if (tx != null) store.upsertTransaction(tx.copy(isVoided = false, updatedAt = stamp))
             else store.upsertTransfer(tr!!.copy(isVoided = false, updatedAt = stamp))
         }
-        return balanceOutcome(id, "$id restored.")
+        return balanceOutcome(id, L("$id restored.", "$id vraćen."))
     }
 
     private fun inactiveAccountProblem(accountId: String): String? {
-        val a = l.account(accountId) ?: return "Account $accountId no longer exists."
-        return if (!a.isActive) "Account ${a.name} is inactive. Activate it first." else null
+        val a = l.account(accountId) ?: return L("Account $accountId no longer exists.", "Račun $accountId više ne postoji.")
+        return if (!a.isActive) L("Account ${a.name} is inactive. Activate it first.", "Račun ${a.name} nije aktivan. Prvo ga aktiviraj.") else null
     }
 
     private fun accountName(id: String) = l.account(id)?.name ?: id
 
     fun summary(id: String): String {
         l.transfer(id)?.let {
-            return "${it.id}  |  Transfer  |  ${Fmt.date(it.date)}  |  ${Fmt.money(it.amount)}  |  " +
+            return "${it.id}  |  ${EntryType.Transfer.label()}  |  ${Fmt.date(it.date)}  |  ${Fmt.money(it.amount)}  |  " +
                 "${accountName(it.fromAccountId)} -> ${accountName(it.toAccountId)}"
         }
         val t = l.transaction(id) ?: return id
-        return "${t.id}  |  ${t.type}  |  ${Fmt.date(t.date)}  |  ${Fmt.money(t.amount)}  |  ${accountName(t.accountId)}"
+        return "${t.id}  |  ${t.type.label()}  |  ${Fmt.date(t.date)}  |  ${Fmt.money(t.amount)}  |  ${accountName(t.accountId)}"
     }
 
     private fun balanceOutcome(id: String, first: String): Outcome.Done {
         val ids = l.transfer(id)?.let { listOf(it.fromAccountId, it.toAccountId) } ?: listOf(l.transaction(id)!!.accountId)
-        val lines = ids.joinToString("\n") { "Balance of ${accountName(it)}: ${Fmt.money(Reports.balance(l, it))}$cur" }
+        val lines = ids.joinToString("\n") { L("Balance of ", "Stanje računa ") + "${accountName(it)}: ${Fmt.money(Reports.balance(l, it))}$cur" }
         val below = ids.filter { Reports.balance(l, it) < 0 }
-        val warning = if (below.isEmpty()) null else "Warning: the balance of ${below.joinToString(" and ") { accountName(it) }} is below zero."
+        val warning = if (below.isEmpty()) null else L("Warning: the balance of ${below.joinToString(" and ") { accountName(it) }} is below zero.", "Upozorenje: stanje računa ${below.joinToString(" i ") { accountName(it) }} je ispod nule.")
         return Outcome.Done(id, "$first\n\n$lines", warning)
     }
 
@@ -478,14 +506,14 @@ class Pfcs(
      * 0 is a saved budget of zero. One record per Year + Month + Category.
      */
     fun saveBudget(period: YearMonth, changes: Map<String, Long?>): Outcome {
-        if (changes.isEmpty()) return Outcome.Rejected("There are no unsaved changes for $period.")
+        if (changes.isEmpty()) return Outcome.Rejected(L("There are no unsaved changes for $period.", "Nema nesačuvanih izmjena za $period."))
         val bad = changes.filter { (_, v) -> v != null && v < 0 }.keys
         if (bad.isNotEmpty()) {
-            return Outcome.Rejected("Nothing was saved. These amounts are not valid (use 0 or more):\n" +
+            return Outcome.Rejected(L("Nothing was saved. These amounts are not valid (use 0 or more):\n", "Ništa nije sačuvano. Ovi iznosi nisu ispravni (koristi 0 ili više):\n") +
                 bad.joinToString("\n") { "- " + (l.category(it)?.name ?: it) })
         }
         val unknown = changes.keys.filter { l.category(it) == null }
-        if (unknown.isNotEmpty()) return Outcome.Rejected("Unknown categories: ${unknown.joinToString()}.")
+        if (unknown.isNotEmpty()) return Outcome.Rejected(L("Unknown categories: ", "Nepoznate kategorije: ") + "${unknown.joinToString()}.")
 
         var added = 0; var updated = 0; var removed = 0
         val stamp = now()
@@ -505,7 +533,8 @@ class Pfcs(
         }
         return Outcome.Done(
             "BUD-${period.year}-${period.month}",
-            "Budget saved for $period.\n\nAdded: $added\nUpdated: $updated\nRemoved (Not budgeted): $removed",
+            L("Budget saved for $period.\n\nAdded: $added\nUpdated: $updated\nRemoved (Not budgeted): $removed",
+                "Budžet sačuvan za $period.\n\nDodato: $added\nIzmijenjeno: $updated\nUklonjeno (nije planirano): $removed"),
         )
     }
 
@@ -523,11 +552,11 @@ class Pfcs(
 
     fun saveSettings(currency: String, feeCategoryId: String?): Outcome {
         val code = currency.trim().take(3).uppercase()
-        if (code.length != 3 || !code.all { it in 'A'..'Z' }) return Outcome.Rejected("Choose the base currency from the list.", Field.Currency)
+        if (code.length != 3 || !code.all { it in 'A'..'Z' }) return Outcome.Rejected(L("Choose the base currency from the list.", "Izaberi osnovnu valutu sa liste."), Field.Currency)
         val fee = l.category(feeCategoryId)
-            ?: return Outcome.Rejected("Choose the category for transfer fees (an active Expense category).", Field.FeeCategory)
-        if (fee.type != CategoryType.Expense) return Outcome.Rejected("'${fee.name}' is not an Expense category.", Field.FeeCategory)
-        if (!fee.isActive) return Outcome.Rejected("'${fee.name}' is inactive. Choose an active Expense category.", Field.FeeCategory)
+            ?: return Outcome.Rejected(L("Choose the category for transfer fees (an active Expense category).", "Izaberi kategoriju za provizije (aktivnu kategoriju troška)."), Field.FeeCategory)
+        if (fee.type != CategoryType.Expense) return Outcome.Rejected(L("'${fee.name}' is not an Expense category.", "'${fee.name}' nije kategorija troška."), Field.FeeCategory)
+        if (!fee.isActive) return Outcome.Rejected(L("'${fee.name}' is inactive. Choose an active Expense category.", "'${fee.name}' nije aktivna. Izaberi aktivnu kategoriju troška."), Field.FeeCategory)
 
         val old = l.settings
         var newCode = code
@@ -535,21 +564,23 @@ class Pfcs(
         val changes = mutableListOf<String>()
         if (code != old.baseCurrency) {
             if (l.hasFinancialData) {
-                lockNote = "The base currency stays ${old.baseCurrency}: it is locked because transactions, transfers " +
-                    "or budgets already exist and all amounts are in ${old.baseCurrency}."
+                lockNote = L("The base currency stays ${old.baseCurrency}: it is locked because transactions, transfers " +
+                    "or budgets already exist and all amounts are in ${old.baseCurrency}.",
+                    "Osnovna valuta ostaje ${old.baseCurrency}: zaključana je jer već postoje transakcije, prenosi " +
+                    "ili budžeti, a svi iznosi su u ${old.baseCurrency}.")
                 newCode = old.baseCurrency
             } else {
-                changes += "- Base currency: ${old.baseCurrency} -> $code"
+                changes += L("- Base currency: ", "- Osnovna valuta: ") + "${old.baseCurrency} -> $code"
             }
         }
         if (!fee.id.equals(old.transferFeeCategoryId, ignoreCase = true)) {
-            changes += "- Category for transfer fees: ${l.category(old.transferFeeCategoryId)?.name ?: old.transferFeeCategoryId} -> ${fee.name}"
+            changes += L("- Category for transfer fees: ", "- Kategorija za provizije: ") + "${l.category(old.transferFeeCategoryId)?.name ?: old.transferFeeCategoryId} -> ${fee.name}"
         }
         if (changes.isEmpty()) {
-            return if (lockNote != null) Outcome.Rejected(lockNote, Field.Currency) else Outcome.Rejected("No changes to save.")
+            return if (lockNote != null) Outcome.Rejected(lockNote, Field.Currency) else Outcome.Rejected(L("No changes to save.", "Nema izmjena za čuvanje."))
         }
         commit { store.saveSettings(Settings(newCode, fee.id)) }
-        return Outcome.Done("SETTINGS", "Settings saved.\n" + changes.joinToString("\n"), lockNote)
+        return Outcome.Done("SETTINGS", L("Settings saved.\n", "Postavke sačuvane.\n") + changes.joinToString("\n"), lockNote)
     }
 
     // ------------------------------------------------------------------
@@ -559,28 +590,30 @@ class Pfcs(
     fun saveAccount(input: AccountInput): Outcome {
         val name = input.name.trim()
         val type = input.type.trim()
-        if (name.isEmpty()) return Outcome.Rejected("Enter the account name.", Field.Name)
-        if (type.isEmpty()) return Outcome.Rejected("Choose the account type.", Field.AccountType)
+        if (name.isEmpty()) return Outcome.Rejected(L("Enter the account name.", "Unesi naziv računa."), Field.Name)
+        if (type.isEmpty()) return Outcome.Rejected(L("Choose the account type.", "Izaberi vrstu računa."), Field.AccountType)
         val opening = input.openingBalance ?: 0
-        if (opening < 0) return Outcome.Rejected("Enter the opening balance as 0 or more.", Field.OpeningBalance)
+        if (opening < 0) return Outcome.Rejected(L("Enter the opening balance as 0 or more.", "Unesi početno stanje kao 0 ili više."), Field.OpeningBalance)
         val obDate = input.openingDate
-            ?: return Outcome.Rejected("Enter the opening balance date, for example 01.01.2026.", Field.OpeningDate)
+            ?: return Outcome.Rejected(L("Enter the opening balance date, for example ${Fmt.date(LocalDate(2026, 1, 1))}.", "Unesi datum početnog stanja, na primjer ${Fmt.date(LocalDate(2026, 1, 1))}."), Field.OpeningDate)
         val editId = input.editId?.ifEmpty { null }
         val dup = l.accounts.firstOrNull { it.name.equals(name, ignoreCase = true) }
         if (dup != null && !dup.id.equals(editId, ignoreCase = true)) {
-            return Outcome.Rejected("An account named '$name' already exists (also among inactive accounts).", Field.Name)
+            return Outcome.Rejected(L("An account named '$name' already exists (also among inactive accounts).", "Račun sa nazivom '$name' već postoji (i među neaktivnim računima)."), Field.Name)
         }
         val stamp = now()
         val record: Account
         if (editId != null) {
-            val old = l.account(editId) ?: return Outcome.Rejected("$editId was not found. Start again.")
+            val old = l.account(editId) ?: return Outcome.Rejected(L("$editId was not found. Start again.", "$editId nije pronađen. Počni ponovo."))
             // The opening date may move later only up to the first active transaction or transfer.
             if (obDate > old.openingDate) {
                 val first = earliestActivity(old.id)
                 if (first != null && first < obDate) {
                     return Outcome.Rejected(
-                        "The opening date cannot be after ${Fmt.date(first)}, the date of the first transaction or " +
-                            "transfer of this account.\nThe opening amount can still be changed.", Field.OpeningDate,
+                        L("The opening date cannot be after ${Fmt.date(first)}, the date of the first transaction or " +
+                            "transfer of this account.\nThe opening amount can still be changed.",
+                            "Datum početnog stanja ne može biti poslije ${Fmt.date(first)}, datuma prve transakcije ili " +
+                            "prenosa ovog računa.\nIznos početnog stanja se i dalje može promijeniti."), Field.OpeningDate,
                     )
                 }
             }
@@ -591,7 +624,8 @@ class Pfcs(
                 input.institution.trim(), true, input.notes.trim(), stamp, stamp)
         }
         commit { store.upsertAccount(record) }
-        return Outcome.Done(record.id, "Account ${if (editId != null) "updated" else "added"}: $name (${record.id}).")
+        return Outcome.Done(record.id, L("Account ${if (editId != null) "updated" else "added"}: $name (${record.id}).",
+            "Račun ${if (editId != null) "izmijenjen" else "dodat"}: $name (${record.id})."))
     }
 
     fun earliestActivity(accountId: String): LocalDate? {
@@ -601,34 +635,38 @@ class Pfcs(
     }
 
     fun toggleAccountActive(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
-        val a = l.account(id) ?: return Outcome.Rejected("$id was not found.")
+        val a = l.account(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
         if (Confirm.Deactivate !in confirmed) {
             return if (a.isActive) {
                 val bal = Reports.balance(l, a.id)
-                val extra = if (bal != 0L) "\n\nIts current balance is ${Fmt.money(bal)}$cur." else ""
-                Outcome.Ask(Confirm.Deactivate, "Deactivate account",
-                    "Deactivate ${a.name}?\nIt disappears from the account lists for new entries; its history and balance stay.$extra")
+                val extra = if (bal != 0L) L("\n\nIts current balance is ", "\n\nNjegovo trenutno stanje je ") + "${Fmt.money(bal)}$cur." else ""
+                Outcome.Ask(Confirm.Deactivate, L("Deactivate account", "Deaktiviraj račun"),
+                    L("Deactivate ${a.name}?\nIt disappears from the account lists for new entries; its history and balance stay.",
+                        "Deaktivirati ${a.name}?\nNestaje sa liste računa za nove unose; istorija i stanje ostaju.") + extra)
             } else {
-                Outcome.Ask(Confirm.Deactivate, "Activate account", "Activate ${a.name} again?")
+                Outcome.Ask(Confirm.Deactivate, L("Activate account", "Aktiviraj račun"), L("Activate ${a.name} again?", "Ponovo aktivirati ${a.name}?"))
             }
         }
         commit { store.upsertAccount(a.copy(isActive = !a.isActive, updatedAt = now())) }
-        return Outcome.Done(a.id, "${a.name} is now ${if (a.isActive) "inactive" else "active"}.")
+        return Outcome.Done(a.id, L("${a.name} is now ${if (a.isActive) "inactive" else "active"}.", "${a.name} je sada ${if (a.isActive) "neaktivan" else "aktivan"}."))
     }
 
     fun deleteAccount(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
-        val a = l.account(id) ?: return Outcome.Rejected("$id was not found.")
+        val a = l.account(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
         val used = l.transactions.count { it.accountId == a.id } +
             l.transfers.count { it.fromAccountId == a.id } + l.transfers.count { it.toAccountId == a.id }
         if (used > 0) {
-            return Outcome.Rejected("${a.name} cannot be deleted: it is used in $used transaction(s) or transfer(s), " +
-                "including voided ones.\nDeactivate it instead.")
+            return Outcome.Rejected(L("${a.name} cannot be deleted: it is used in $used transaction(s) or transfer(s), " +
+                "including voided ones.\nDeactivate it instead.",
+                "${a.name} se ne može obrisati: koristi se u ${srCount(used, "zapisu", "zapisa", "zapisa")} (transakcije ili prenosi, " +
+                "uključujući poništene).\nUmjesto toga ga deaktiviraj."))
         }
         if (Confirm.Delete !in confirmed) {
-            return Outcome.Ask(Confirm.Delete, "Delete account", "Delete ${a.name} (${a.id}) permanently?\nIt has never been used.")
+            return Outcome.Ask(Confirm.Delete, L("Delete account", "Obriši račun"),
+                L("Delete ${a.name} (${a.id}) permanently?\nIt has never been used.", "Trajno obrisati ${a.name} (${a.id})?\nNikada nije korišten."))
         }
         commit { store.deleteAccount(a.id) }
-        return Outcome.Done(a.id, "${a.name} deleted.")
+        return Outcome.Done(a.id, L("${a.name} deleted.", "${a.name} obrisan."))
     }
 
     // ------------------------------------------------------------------
@@ -637,41 +675,41 @@ class Pfcs(
 
     fun saveCategory(input: CategoryInput): Outcome {
         val name = input.name.trim()
-        if (name.isEmpty()) return Outcome.Rejected("Enter the category name.", Field.Name)
-        val type = input.type ?: return Outcome.Rejected("Choose the category type: Income or Expense.", Field.Type)
+        if (name.isEmpty()) return Outcome.Rejected(L("Enter the category name.", "Unesi naziv kategorije."), Field.Name)
+        val type = input.type ?: return Outcome.Rejected(L("Choose the category type: Income or Expense.", "Izaberi tip kategorije: Prihod ili Trošak."), Field.Type)
         val editId = input.editId?.ifEmpty { null }
         if (input.sortOrder != null && input.sortOrder < 1) {
-            return Outcome.Rejected("Enter the sort order as a whole number from 1 up, or leave it empty.", Field.SortOrder)
+            return Outcome.Rejected(L("Enter the sort order as a whole number from 1 up, or leave it empty.", "Unesi redoslijed kao cijeli broj od 1 naviše, ili ostavi prazno."), Field.SortOrder)
         }
         val sort = input.sortOrder ?: ((l.categories.filter { it.type == type && !it.id.equals(editId, true) }
             .maxOfOrNull { it.sortOrder } ?: 0) + 1)
         val dup = l.categories.firstOrNull { it.type == type && it.name.equals(name, ignoreCase = true) }
         if (dup != null && !dup.id.equals(editId, ignoreCase = true)) {
-            return Outcome.Rejected("An $type category named '$name' already exists (also among inactive ones).", Field.Name)
+            return Outcome.Rejected(L("An $type category named '$name' already exists (also among inactive ones).", "Kategorija (${type.label()}) sa nazivom '$name' već postoji (i među neaktivnim)."), Field.Name)
         }
         val prefix = if (type == CategoryType.Income) "CAT-INC-" else "CAT-EXP-"
         if (editId != null) {
-            val old = l.category(editId) ?: return Outcome.Rejected("$editId was not found. Start again.")
+            val old = l.category(editId) ?: return Outcome.Rejected(L("$editId was not found. Start again.", "$editId nije pronađen. Počni ponovo."))
             if (old.type != type) {
                 if (categoryUsage(old.id) > 0) {
-                    return Outcome.Rejected("The type of a category that is already used cannot change (${old.type}).", Field.Type)
+                    return Outcome.Rejected(L("The type of a category that is already used cannot change (${old.type}).", "Tip kategorije koja se već koristi ne može se promijeniti (${old.type.label()})."), Field.Type)
                 }
                 if (old.id.equals(l.settings.transferFeeCategoryId, ignoreCase = true)) {
-                    return Outcome.Rejected("This category is used for transfer fees; it must stay an Expense category.", Field.Type)
+                    return Outcome.Rejected(L("This category is used for transfer fees; it must stay an Expense category.", "Ova kategorija se koristi za provizije; mora ostati kategorija troška."), Field.Type)
                 }
                 // An unused category that changes type also gets an ID with the matching prefix.
                 val newId = nextId(l.categories.map { it.id }, prefix, 3)
                 val record = old.copy(id = newId, name = name, type = type, group = input.group.trim(), sortOrder = sort)
                 commit { store.deleteCategory(old.id); store.upsertCategory(record) }
-                return Outcome.Done(newId, "Category updated: $name ($newId, $type).")
+                return Outcome.Done(newId, L("Category updated: ", "Kategorija izmijenjena: ") + "$name ($newId, ${type.label()}).")
             }
             val record = old.copy(name = name, group = input.group.trim(), sortOrder = sort)
             commit { store.upsertCategory(record) }
-            return Outcome.Done(record.id, "Category updated: $name (${record.id}, $type).")
+            return Outcome.Done(record.id, L("Category updated: ", "Kategorija izmijenjena: ") + "$name (${record.id}, ${type.label()}).")
         }
         val record = Category(nextId(l.categories.map { it.id }, prefix, 3), name, type, input.group.trim(), sort, true, now())
         commit { store.upsertCategory(record) }
-        return Outcome.Done(record.id, "Category added: $name (${record.id}, $type).")
+        return Outcome.Done(record.id, L("Category added: ", "Kategorija dodata: ") + "$name (${record.id}, ${type.label()}).")
     }
 
     fun categoryUsage(id: String): Int =
@@ -680,36 +718,44 @@ class Pfcs(
             l.budget.count { it.categoryId.equals(id, true) }
 
     fun toggleCategoryActive(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
-        val c = l.category(id) ?: return Outcome.Rejected("$id was not found.")
+        val c = l.category(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
         if (c.isActive && c.id.equals(l.settings.transferFeeCategoryId, ignoreCase = true)) {
-            return Outcome.Rejected("${c.name} is used for transfer fees and cannot be deactivated.\n" +
-                "First choose another Category for transfer fees in Settings.")
+            return Outcome.Rejected(L("${c.name} is used for transfer fees and cannot be deactivated.\n" +
+                "First choose another Category for transfer fees in Settings.",
+                "${c.name} se koristi za provizije i ne može se deaktivirati.\n" +
+                "Prvo izaberi drugu kategoriju za provizije u Postavkama."))
         }
         if (Confirm.Deactivate !in confirmed) {
-            return if (c.isActive) Outcome.Ask(Confirm.Deactivate, "Deactivate category",
-                "Deactivate ${c.name}?\nIt disappears from the category lists and the budget; existing records keep it.")
-            else Outcome.Ask(Confirm.Deactivate, "Activate category", "Activate ${c.name} again?")
+            return if (c.isActive) Outcome.Ask(Confirm.Deactivate, L("Deactivate category", "Deaktiviraj kategoriju"),
+                L("Deactivate ${c.name}?\nIt disappears from the category lists and the budget; existing records keep it.",
+                    "Deaktivirati ${c.name}?\nNestaje sa liste kategorija i iz budžeta; postojeći zapisi je zadržavaju."))
+            else Outcome.Ask(Confirm.Deactivate, L("Activate category", "Aktiviraj kategoriju"), L("Activate ${c.name} again?", "Ponovo aktivirati ${c.name}?"))
         }
         commit { store.upsertCategory(c.copy(isActive = !c.isActive)) }
-        return Outcome.Done(c.id, "${c.name} is now ${if (c.isActive) "inactive" else "active"}.")
+        return Outcome.Done(c.id, L("${c.name} is now ${if (c.isActive) "inactive" else "active"}.", "${c.name} je sada ${if (c.isActive) "neaktivna" else "aktivna"}."))
     }
 
     fun deleteCategory(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
-        val c = l.category(id) ?: return Outcome.Rejected("$id was not found.")
+        val c = l.category(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
         if (c.id.equals(l.settings.transferFeeCategoryId, ignoreCase = true)) {
-            return Outcome.Rejected("${c.name} is used for transfer fees and cannot be deleted.\n" +
-                "First choose another Category for transfer fees in Settings.")
+            return Outcome.Rejected(L("${c.name} is used for transfer fees and cannot be deleted.\n" +
+                "First choose another Category for transfer fees in Settings.",
+                "${c.name} se koristi za provizije i ne može se obrisati.\n" +
+                "Prvo izaberi drugu kategoriju za provizije u Postavkama."))
         }
         val used = categoryUsage(c.id)
         if (used > 0) {
-            return Outcome.Rejected("${c.name} cannot be deleted: it is used in $used record(s) (transactions, transfer " +
-                "fees or budgets, including voided ones).\nDeactivate it instead.")
+            return Outcome.Rejected(L("${c.name} cannot be deleted: it is used in $used record(s) (transactions, transfer " +
+                "fees or budgets, including voided ones).\nDeactivate it instead.",
+                "${c.name} se ne može obrisati: koristi se u ${srCount(used, "zapisu", "zapisa", "zapisa")} (transakcije, provizije " +
+                "ili budžeti, uključujući poništene).\nUmjesto toga je deaktiviraj."))
         }
         if (Confirm.Delete !in confirmed) {
-            return Outcome.Ask(Confirm.Delete, "Delete category", "Delete ${c.name} (${c.id}) permanently?\nIt has never been used.")
+            return Outcome.Ask(Confirm.Delete, L("Delete category", "Obriši kategoriju"),
+                L("Delete ${c.name} (${c.id}) permanently?\nIt has never been used.", "Trajno obrisati ${c.name} (${c.id})?\nNikada nije korištena."))
         }
         commit { store.deleteCategory(c.id) }
-        return Outcome.Done(c.id, "${c.name} deleted.")
+        return Outcome.Done(c.id, L("${c.name} deleted.", "${c.name} obrisana."))
     }
 
     // ------------------------------------------------------------------
@@ -720,25 +766,29 @@ class Pfcs(
 
     fun importBackup(json: String): Outcome {
         val data = runCatching { Backup.decode(json) }.getOrElse {
-            return Outcome.Rejected("This file is not a PFCS backup.\nDetails: ${it.message}")
+            return Outcome.Rejected(L("This file is not a PFCS backup.\nDetails: ", "Ovaj fajl nije PFCS rezervna kopija.\nDetalji: ") + it.message)
         }
         val problems = Backup.validate(data)
-        if (problems.isNotEmpty()) return Outcome.Rejected("The backup was not restored:\n" + problems.joinToString("\n") { "- $it" })
+        if (problems.isNotEmpty()) return Outcome.Rejected(L("The backup was not restored:\n", "Rezervna kopija nije vraćena:\n") + problems.joinToString("\n") { "- $it" })
         commit { store.replaceAll(data) }
-        return Outcome.Done("BACKUP", "Backup restored: ${data.accounts.size} account(s), ${data.categories.size} categories, " +
-            "${data.transactions.size} transaction(s), ${data.transfers.size} transfer(s), ${data.budget.size} budget record(s).")
+        return Outcome.Done("BACKUP", L("Backup restored: ${data.accounts.size} account(s), ${data.categories.size} categories, " +
+            "${data.transactions.size} transaction(s), ${data.transfers.size} transfer(s), ${data.budget.size} budget record(s).",
+            "Rezervna kopija vraćena: računi ${data.accounts.size}, kategorije ${data.categories.size}, " +
+            "transakcije ${data.transactions.size}, prenosi ${data.transfers.size}, stavke budžeta ${data.budget.size}."))
     }
 
     /** Deletes every record and starts again with the PFCS 1.0 starting data. */
     fun resetAll(confirmed: Set<Confirm> = emptySet()): Outcome {
         if (Confirm.Delete !in confirmed) {
-            return Outcome.Ask(Confirm.Delete, "Delete all data",
-                "Delete all accounts, categories, transactions, transfers and budgets and start again " +
-                    "with the starting data?\n\nThis cannot be undone. Save a backup first if you may need the data.")
+            return Outcome.Ask(Confirm.Delete, L("Delete all data", "Obriši sve podatke"),
+                L("Delete all accounts, categories, transactions, transfers and budgets and start again " +
+                    "with the starting data?\n\nThis cannot be undone. Save a backup first if you may need the data.",
+                    "Obrisati sve račune, kategorije, transakcije, prenose i budžete i početi ispočetka " +
+                    "sa početnim podacima?\n\nOvo se ne može poništiti. Prvo sačuvaj rezervnu kopiju ako bi ti podaci mogli trebati."))
         }
         val fresh = initial()
         commit { store.replaceAll(fresh) }
-        return Outcome.Done("RESET", "All data deleted. The app starts again with the starting data.")
+        return Outcome.Done("RESET", L("All data deleted. The app starts again with the starting data.", "Svi podaci obrisani. Aplikacija počinje ispočetka sa početnim podacima."))
     }
 
     companion object {

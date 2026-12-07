@@ -29,6 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.pfcs.core.L
+import app.pfcs.core.accountTypeLabel
+import app.pfcs.core.label
 import app.pfcs.core.AccountInput
 import app.pfcs.core.CategoryInput
 import app.pfcs.core.CategoryType
@@ -50,7 +53,7 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
     val cur = ledger.settings.baseCurrency
 
     ScreenColumn(modifier) {
-        SectionCard("ACCOUNTS") {
+        SectionCard(L("ACCOUNTS", "RAČUNI")) {
             Reports.allBalances(ledger).forEach { b ->
                 Row(
                     Modifier.fillMaxWidth().clickable { accountDialog = b.account.id }.padding(vertical = 6.dp),
@@ -59,20 +62,20 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
                     Column(Modifier.weight(1f)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(b.account.name, fontWeight = FontWeight.SemiBold)
-                            if (!b.account.isActive) Tag("Inactive", MaterialTheme.colorScheme.outline)
+                            if (!b.account.isActive) Tag(L("Inactive", "Neaktivan"), MaterialTheme.colorScheme.outline)
                         }
-                        Text("${b.account.id} · ${b.account.type} · opened ${b.account.openingDate.text()}", style = MaterialTheme.typography.bodySmall)
+                        Text("${b.account.id} · ${accountTypeLabel(b.account.type)} · " + L("opened ", "otvoren ") + b.account.openingDate.text(), style = MaterialTheme.typography.bodySmall)
                     }
                     Text(Fmt.money(b.balance, cur), color = if (b.balance < 0) ExpenseColor else MaterialTheme.colorScheme.onSurface)
                 }
                 HorizontalDivider()
             }
-            TextButton(onClick = { accountDialog = "" }) { Icon(Icons.Filled.Add, null); Text("Add account") }
+            TextButton(onClick = { accountDialog = "" }) { Icon(Icons.Filled.Add, null); Text(L("Add account", "Dodaj račun")) }
         }
 
-        SectionCard("CATEGORIES") {
+        SectionCard(L("CATEGORIES", "KATEGORIJE")) {
             listOf(CategoryType.Income, CategoryType.Expense).forEach { type ->
-                Text(type.name, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                Text(type.label(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
                 Reports.sortedCategories(ledger).filter { it.type == type }.forEach { c ->
                     Row(
                         Modifier.fillMaxWidth().clickable { categoryDialog = c.id }.padding(vertical = 6.dp),
@@ -80,16 +83,16 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
                     ) {
                         Text("${c.sortOrder}.", style = MaterialTheme.typography.bodySmall)
                         Text(c.name, Modifier.weight(1f))
-                        if (c.id == ledger.settings.transferFeeCategoryId) Tag("Transfer fees", TransferColor)
-                        if (!c.isActive) Tag("Inactive", MaterialTheme.colorScheme.outline)
+                        if (c.id == ledger.settings.transferFeeCategoryId) Tag(L("Transfer fees", "Provizije"), TransferColor)
+                        if (!c.isActive) Tag(L("Inactive", "Neaktivan"), MaterialTheme.colorScheme.outline)
                         Text(c.group, style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                TextButton(onClick = { newCategoryType = type; categoryDialog = "" }) { Icon(Icons.Filled.Add, null); Text("Add ${type.name.lowercase()} category") }
+                TextButton(onClick = { newCategoryType = type; categoryDialog = "" }) { Icon(Icons.Filled.Add, null); Text(L("Add ${type.name.lowercase()} category", "Dodaj kategoriju (${type.label().lowercase()})")) }
             }
         }
 
-        Text("Currency, backup and other options are in Settings (gear icon at the top).",
+        Text(L("Currency, backup and other options are in Settings (gear icon at the top).", "Valuta, rezervna kopija i ostale opcije su u Postavkama (zupčanik gore)."),
             style = MaterialTheme.typography.bodySmall)
     }
 
@@ -109,21 +112,21 @@ private fun AccountDialog(pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: St
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (a == null) "Add account" else "${a.name} (${a.id})") },
+        title = { Text(if (a == null) L("Add account", "Dodaj račun") else "${a.name} (${a.id})") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Picker("Type", (Defaults.ACCOUNT_TYPES + listOfNotNull(a?.type)).distinct().map { Choice(it, it) }, type, { type = it ?: "" })
-                AmountField("Opening balance", opening, { opening = it })
-                DateField("Opening balance date", date, { date = it })
-                OutlinedTextField(institution, { institution = it }, label = { Text("Institution") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text(L("Name", "Naziv")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Picker(L("Type", "Vrsta"), (Defaults.ACCOUNT_TYPES + listOfNotNull(a?.type)).distinct().map { Choice(it, accountTypeLabel(it)) }, type, { type = it ?: "" })
+                AmountField(L("Opening balance", "Početno stanje"), opening, { opening = it })
+                DateField(L("Opening balance date", "Datum početnog stanja"), date, { date = it })
+                OutlinedTextField(institution, { institution = it }, label = { Text(L("Institution", "Banka ili institucija")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(notes, { notes = it }, label = { Text(L("Notes", "Napomena")) }, modifier = Modifier.fillMaxWidth())
                 if (a != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { runner.run({ pfcs.toggleAccountActive(a.id, it) }) { onClose() } }) {
-                            Text(if (a.isActive) "Deactivate" else "Activate")
+                            Text(if (a.isActive) L("Deactivate", "Deaktiviraj") else L("Activate", "Aktiviraj"))
                         }
-                        OutlinedButton(onClick = { runner.run({ pfcs.deleteAccount(a.id, it) }) { onClose() } }) { Text("Delete") }
+                        OutlinedButton(onClick = { runner.run({ pfcs.deleteAccount(a.id, it) }) { onClose() } }) { Text(L("Delete", "Obriši")) }
                     }
                 }
             }
@@ -133,9 +136,9 @@ private fun AccountDialog(pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: St
                 val input = AccountInput(name, type, if (opening.isBlank()) 0 else Parse.amount(opening) ?: -1, Parse.date(date),
                     institution, notes, editId)
                 runner.run({ pfcs.saveAccount(input) }) { onClose() }
-            }) { Text("Save account") }
+            }) { Text(L("Save account", "Sačuvaj račun")) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose) { Text(L("Cancel", "Otkaži")) } },
     )
 }
 
@@ -149,20 +152,20 @@ private fun CategoryDialog(pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: S
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (c == null) "Add category" else "${c.name} (${c.id})") },
+        title = { Text(if (c == null) L("Add category", "Dodaj kategoriju") else "${c.name} (${c.id})") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Picker("Type", CategoryType.entries.map { Choice(it.name, it.name) }, type, { type = it })
-                OutlinedTextField(group, { group = it }, label = { Text("Group") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(sort, { sort = it.filter { ch -> ch.isDigit() } }, label = { Text("Sort order (empty = last)") },
+                OutlinedTextField(name, { name = it }, label = { Text(L("Name", "Naziv")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Picker(L("Type", "Vrsta"), CategoryType.entries.map { Choice(it.name, it.label()) }, type, { type = it })
+                OutlinedTextField(group, { group = it }, label = { Text(L("Group", "Grupa")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(sort, { sort = it.filter { ch -> ch.isDigit() } }, label = { Text(L("Sort order (empty = last)", "Redoslijed (prazno = posljednja)")) },
                     singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (c != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { runner.run({ pfcs.toggleCategoryActive(c.id, it) }) { onClose() } }) {
-                            Text(if (c.isActive) "Deactivate" else "Activate")
+                            Text(if (c.isActive) L("Deactivate", "Deaktiviraj") else L("Activate", "Aktiviraj"))
                         }
-                        OutlinedButton(onClick = { runner.run({ pfcs.deleteCategory(c.id, it) }) { onClose() } }) { Text("Delete") }
+                        OutlinedButton(onClick = { runner.run({ pfcs.deleteCategory(c.id, it) }) { onClose() } }) { Text(L("Delete", "Obriši")) }
                     }
                 }
             }
@@ -171,8 +174,8 @@ private fun CategoryDialog(pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: S
             TextButton(onClick = {
                 val input = CategoryInput(name, type?.let { CategoryType.valueOf(it) }, group, sort.toIntOrNull() ?: if (sort.isBlank()) null else 0, editId)
                 runner.run({ pfcs.saveCategory(input) }) { onClose() }
-            }) { Text("Save category") }
+            }) { Text(L("Save category", "Sačuvaj kategoriju")) }
         },
-        dismissButton = { TextButton(onClick = onClose) { Text("Cancel") } },
+        dismissButton = { TextButton(onClick = onClose) { Text(L("Cancel", "Otkaži")) } },
     )
 }

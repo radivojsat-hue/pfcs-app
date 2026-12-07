@@ -44,7 +44,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import app.pfcs.core.L
+import app.pfcs.core.AppLanguage
 import app.pfcs.core.Fmt
+import app.pfcs.core.I18n
 import app.pfcs.core.InMemoryPrefs
 import app.pfcs.core.Pfcs
 import app.pfcs.core.Prefs
@@ -69,20 +72,36 @@ interface Platform {
     /** True when the phone has a screen lock or biometrics the app can ask for. */
     val canLock: Boolean get() = false
 
+    /** Language of the phone (or the Android 13+ per-app language), e.g. "sr", "bs", "en". */
+    val phoneLanguage: String get() = androidx.compose.ui.text.intl.Locale.current.language
+
+    /** Tells the phone about the language chosen in Settings (Android 13+ per-app language). */
+    fun setAppLanguage(choice: AppLanguage) {}
+
     /** Asks for fingerprint, face or the phone PIN; [onResult] gets true when it succeeded. */
     fun authenticate(onResult: (Boolean) -> Unit) = onResult(true)
 }
 
 fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
 
-enum class Tab(val label: String, val icon: ImageVector) {
-    Dashboard("Dashboard", Icons.Filled.Dashboard),
-    History("Transactions", Icons.AutoMirrored.Filled.ReceiptLong),
-    Budget("Budget", Icons.Filled.PieChart),
-    Setup("Setup", Icons.Filled.AccountBalance),
+enum class Tab(val icon: ImageVector) {
+    Dashboard(Icons.Filled.Dashboard),
+    History(Icons.AutoMirrored.Filled.ReceiptLong),
+    Budget(Icons.Filled.PieChart),
+    Setup(Icons.Filled.AccountBalance);
+
+    val label: String
+        get() = when (this) {
+            Dashboard -> L("Dashboard", "Pregled")
+            History -> L("Transactions", "Transakcije")
+            Budget -> L("Budget", "Budžet")
+            Setup -> L("Accounts", "Računi")
+        }
 }
 
-private enum class Page(val title: String) { Settings("Settings"), Help("Help") }
+private enum class Page { Settings, Help;
+    val title: String get() = if (this == Settings) L("Settings", "Postavke") else L("Help", "Pomoć")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,6 +112,8 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         Fmt.apply(p)
         prefs = p
     }
+    val lang = I18n.resolve(prefs.language, platform.phoneLanguage)
+    I18n.lang = lang
     val dark = when (prefs.theme) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
@@ -114,7 +135,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         var entry by rememberSaveable { mutableStateOf<String?>(null) }
         var page by rememberSaveable { mutableStateOf<Page?>(null) }
         val title = when {
-            entry != null -> if (entry!!.isEmpty()) "New entry" else "Edit $entry"
+            entry != null -> if (entry!!.isEmpty()) L("New entry", "Novi unos") else L("Edit ", "Izmjena ") + entry
             page != null -> page!!.title
             tab == Tab.Dashboard -> appName
             else -> tab.label
@@ -127,14 +148,14 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                     navigationIcon = {
                         if (entry != null || page != null) {
                             IconButton(onClick = { if (entry != null) entry = null else page = null }) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, L("Back", "Nazad"))
                             }
                         }
                     },
                     actions = {
                         if (entry == null && page == null) {
-                            IconButton(onClick = { page = Page.Help }) { Icon(Icons.AutoMirrored.Filled.HelpOutline, "Help") }
-                            IconButton(onClick = { page = Page.Settings }) { Icon(Icons.Filled.Settings, "Settings") }
+                            IconButton(onClick = { page = Page.Help }) { Icon(Icons.AutoMirrored.Filled.HelpOutline, L("Help", "Pomoć")) }
+                            IconButton(onClick = { page = Page.Settings }) { Icon(Icons.Filled.Settings, L("Settings", "Postavke")) }
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -155,14 +176,14 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
             },
             floatingActionButton = {
                 if (entry == null && page == null && (tab == Tab.Dashboard || tab == Tab.History)) {
-                    ExtendedFloatingActionButton(onClick = { entry = "" }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add") })
+                    ExtendedFloatingActionButton(onClick = { entry = "" }, icon = { Icon(Icons.Filled.Add, null) }, text = { Text(L("Add", "Dodaj")) })
                 }
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
             val m = Modifier.padding(padding)
             // A new date or number format redraws every screen.
-            key(prefs.dateStyle, prefs.numberStyle) {
+            key(prefs.dateStyle, prefs.numberStyle, lang) {
                 when {
                     entry != null -> EntryScreen(pfcs, ledger, runner, editId = entry!!.ifEmpty { null }, onClose = { entry = null }, modifier = m, prefs = prefs)
                     page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m)
@@ -186,8 +207,8 @@ private fun LockScreen(appName: String, unlock: () -> Unit) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Filled.Lock, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-            Text("$appName is locked", style = MaterialTheme.typography.titleLarge)
-            Button(onClick = unlock) { Text("Unlock") }
+            Text(L("$appName is locked", "$appName je zaključan"), style = MaterialTheme.typography.titleLarge)
+            Button(onClick = unlock) { Text(L("Unlock", "Otključaj")) }
         }
     }
 }

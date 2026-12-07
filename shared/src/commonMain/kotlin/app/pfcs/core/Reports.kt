@@ -42,12 +42,12 @@ data class MonthSummary(
     val netCashFlow: Long get() = grossIncome - netExpenses
 }
 
-enum class BudgetStatus(val label: String) {
-    NotBudgeted("Not budgeted"),
-    WithinBudget("Within budget"),
-    OverBudget("Over budget"),
-    OnOrAbovePlan("On or above plan"),
-    BelowPlan("Below plan"),
+enum class BudgetStatus {
+    NotBudgeted,
+    WithinBudget,
+    OverBudget,
+    OnOrAbovePlan,
+    BelowPlan,
 }
 
 data class BudgetRow(

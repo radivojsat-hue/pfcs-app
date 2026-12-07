@@ -14,10 +14,15 @@ object Fmt {
         numberStyle = p.numberStyle
     }
 
-    val MONTHS = listOf(
+    private val MONTHS_EN = listOf(
         "January", "February", "March", "April", "May", "June",
         "July", "August", "September", "October", "November", "December",
     )
+    private val MONTHS_SR = listOf(
+        "Januar", "Februar", "Mart", "April", "Maj", "Jun",
+        "Jul", "Avgust", "Septembar", "Oktobar", "Novembar", "Decembar",
+    )
+    val MONTHS: List<String> get() = if (I18n.lang == Lang.Srpski) MONTHS_SR else MONTHS_EN
 
     fun money(cents: Long): String {
         val negative = cents < 0

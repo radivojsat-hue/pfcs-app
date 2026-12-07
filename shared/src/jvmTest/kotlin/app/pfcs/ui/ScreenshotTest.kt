@@ -23,12 +23,12 @@ import kotlin.test.Test
 class ScreenshotTest {
     private val out = File(System.getProperty("user.dir"), "build/screens").apply { mkdirs() }
 
-    private fun sample(): Pfcs {
+    private fun sample(sr: Boolean = false): Pfcs {
         val p = Pfcs(InMemoryStore(), { LocalDateTime(2026, 1, 1, 9, 0) })
         fun d(day: Int, m: Int = 1) = LocalDate(2026, m, day)
-        p.saveAccount(AccountInput("Main Bank", "Bank", 250000, d(1), editId = "ACC-001"))
-        p.saveAccount(AccountInput("Savings", "Savings", 500000, d(1), editId = "ACC-003"))
-        p.saveAccount(AccountInput("Cash", "Cash", 10000, d(1), editId = "ACC-002"))
+        p.saveAccount(AccountInput(if (sr) "Tekući račun" else "Main Bank", "Bank", 250000, d(1), editId = "ACC-001"))
+        p.saveAccount(AccountInput(if (sr) "Štednja" else "Savings", "Savings", 500000, d(1), editId = "ACC-003"))
+        p.saveAccount(AccountInput(if (sr) "Gotovina" else "Cash", "Cash", 10000, d(1), editId = "ACC-002"))
         p.saveEntry(EntryInput(EntryType.Income, d(2), 300000, "ACC-001", categoryId = "CAT-INC-001", payee = "Employer"))
         p.saveEntry(EntryInput(EntryType.Expense, d(6), 23500, "ACC-001", categoryId = "CAT-EXP-004", payee = "Market"))
         p.saveEntry(EntryInput(EntryType.Expense, d(7), 1500, "ACC-002", categoryId = "CAT-EXP-008", description = "Bus ticket"))
@@ -57,18 +57,33 @@ class ScreenshotTest {
         override fun openFile(onText: (String) -> Unit) {}
     }
 
-    @Test fun screens() {
-        val p = sample()
+    @Test fun screens() = screens("", false)
+
+    @Test fun screensSerbian() {
+        try {
+            screens("sr-", true)
+        } finally {
+            app.pfcs.core.I18n.lang = app.pfcs.core.Lang.English
+            app.pfcs.core.Fmt.apply(app.pfcs.core.Prefs())
+        }
+    }
+
+    private fun screens(prefix: String, sr: Boolean) {
+        val prefs = if (sr) app.pfcs.core.Prefs(language = app.pfcs.core.AppLanguage.Srpski, numberStyle = app.pfcs.core.NumberStyle.DotComma)
+        else app.pfcs.core.Prefs()
+        app.pfcs.core.I18n.lang = if (sr) app.pfcs.core.Lang.Srpski else app.pfcs.core.Lang.English
+        app.pfcs.core.Fmt.apply(prefs)
+        val p = sample(sr)
         val l = p.ledger.value
         val jan = YearMonth(2026, 1)
-        shot("1-dashboard") { DashboardScreen(l, jan, {}) }
-        shot("2-history") { HistoryScreen(p, l, it, {}) }
-        shot("3-entry-new") { EntryScreen(p, l, it, null, {}) }
-        shot("4-entry-edit-transfer") { EntryScreen(p, l, it, "TR-000001", {}) }
-        shot("5-budget") { BudgetScreen(p, l, it, jan, {}) }
-        shot("6-setup") { SetupScreen(p, l, it, platform) }
-        shot("7-app") { PfcsApp(p, platform) }
-        shot("8-settings") { SettingsScreen(p, l, it, platform, app.pfcs.core.Prefs(), {}, {}) }
-        shot("9-help") { HelpScreen() }
+        shot(prefix + "1-dashboard") { DashboardScreen(l, jan, {}) }
+        shot(prefix + "2-history") { HistoryScreen(p, l, it, {}) }
+        shot(prefix + "3-entry-new") { EntryScreen(p, l, it, null, {}) }
+        shot(prefix + "4-entry-edit-transfer") { EntryScreen(p, l, it, "TR-000001", {}) }
+        shot(prefix + "5-budget") { BudgetScreen(p, l, it, jan, {}) }
+        shot(prefix + "6-setup") { SetupScreen(p, l, it, platform) }
+        shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs)) }
+        shot(prefix + "8-settings") { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
+        shot(prefix + "9-help") { HelpScreen() }
     }
 }

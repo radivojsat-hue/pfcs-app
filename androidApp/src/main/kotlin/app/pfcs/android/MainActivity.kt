@@ -1,6 +1,9 @@
 package app.pfcs.android
 
+import android.app.LocaleManager
 import android.content.Context
+import android.os.Build
+import android.os.LocaleList
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
@@ -12,6 +15,11 @@ import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
+import app.pfcs.core.AppLanguage
+import app.pfcs.core.Defaults
+import app.pfcs.core.I18n
+import app.pfcs.core.Lang
+import app.pfcs.core.NumberStyle
 import app.pfcs.core.Pfcs
 import app.pfcs.core.Prefs
 import app.pfcs.core.PrefsStore
@@ -48,8 +56,16 @@ class MainActivity : FragmentActivity(), Platform {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val pfcs = Engine.get(this)
-        val prefs = SharedPrefsStore(applicationContext)
+        val prefs = SharedPrefsStore(applicationContext, phoneLanguage)
+        // Android 13+: the per-app language chosen in the phone settings wins.
+        if (Build.VERSION.SDK_INT >= 33) {
+            val current = prefs.load()
+            val fromSystem = systemAppLanguage()
+            if (fromSystem != current.language) prefs.save(current.copy(language = fromSystem))
+        }
+        // The language is known before the first start creates the starting accounts and categories.
+        I18n.lang = I18n.resolve(prefs.load().language, phoneLanguage)
+        val pfcs = Engine.get(this, Defaults.currencyFor(resources.configuration.locales[0].country))
         setContent { PfcsApp(pfcs, this, prefs) }
     }
 
@@ -65,6 +81,26 @@ class MainActivity : FragmentActivity(), Platform {
 
     override val appVersion: String
         get() = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
+
+    override val phoneLanguage: String
+        get() = resources.configuration.locales[0].language
+
+    private fun systemAppLanguage(): AppLanguage {
+        if (Build.VERSION.SDK_INT < 33) return AppLanguage.System
+        val locales = getSystemService(LocaleManager::class.java).applicationLocales
+        if (locales.isEmpty) return AppLanguage.System
+        return if (I18n.resolve(AppLanguage.System, locales[0].language) == Lang.Srpski) AppLanguage.Srpski else AppLanguage.English
+    }
+
+    override fun setAppLanguage(choice: AppLanguage) {
+        if (Build.VERSION.SDK_INT < 33) return
+        val tags = when (choice) {
+            AppLanguage.System -> LocaleList.getEmptyLocaleList()
+            AppLanguage.English -> LocaleList.forLanguageTags("en")
+            AppLanguage.Srpski -> LocaleList.forLanguageTags("sr-Latn")
+        }
+        getSystemService(LocaleManager::class.java).applicationLocales = tags
+    }
 
     private val authenticators = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
 
@@ -94,9 +130,12 @@ class MainActivity : FragmentActivity(), Platform {
 }
 
 /** App preferences, kept in Android SharedPreferences (not in the backup). */
-class SharedPrefsStore(context: Context) : PrefsStore {
+class SharedPrefsStore(context: Context, private val phoneLanguage: String) : PrefsStore {
     private val sp = context.getSharedPreferences("pfcs_prefs", Context.MODE_PRIVATE)
-    override fun load() = Prefs.decode(sp.getString("prefs", null))
+
+    /** First start: a phone in Serbian, Bosnian or Croatian gets 1.234,56 amounts. */
+    override fun load(): Prefs = sp.getString("prefs", null)?.let { Prefs.decode(it) }
+        ?: if (I18n.resolve(AppLanguage.System, phoneLanguage) == Lang.Srpski) Prefs(numberStyle = NumberStyle.DotComma) else Prefs()
     override fun save(p: Prefs) { sp.edit().putString("prefs", p.encode()).apply() }
 }
 
@@ -104,8 +143,9 @@ class SharedPrefsStore(context: Context) : PrefsStore {
 object Engine {
     private var instance: Pfcs? = null
 
-    fun get(activity: FragmentActivity): Pfcs = instance ?: run {
+    fun get(activity: FragmentActivity, currency: String): Pfcs = instance ?: run {
         val driver = AndroidSqliteDriver(PfcsDatabase.Schema, activity.applicationContext, "pfcs.db")
-        Pfcs(SqlStore(driver), { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }).also { instance = it }
+        val now = { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
+        Pfcs(SqlStore(driver), now, { Defaults.ledger(now(), currency) }).also { instance = it }
     }
 }

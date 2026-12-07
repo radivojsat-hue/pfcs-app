@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.pfcs.core.L
 import app.pfcs.core.Confirm
 import app.pfcs.core.EntryType
 import app.pfcs.core.Fmt
@@ -107,11 +108,11 @@ class Runner(private val scope: CoroutineScope, private val snackbar: SnackbarHo
                 dialog = null
                 step(action, confirmed + o.confirm, onDone)
             }
-            is Outcome.Rejected -> dialog = DialogState("Please check", o.message)
+            is Outcome.Rejected -> dialog = DialogState(L("Please check", "Provjeri"), o.message)
             is Outcome.Done -> {
                 onDone(o)
                 if (o.warning != null) {
-                    dialog = DialogState("Saved", o.message + "\n\n" + o.warning)
+                    dialog = DialogState(L("Saved", "Sačuvano"), o.message + "\n\n" + o.warning)
                 } else {
                     val lines = o.message.lines().filter { it.isNotBlank() }
                     val short = if (lines.size > 1) lines.first() + "  " + lines.last() else lines.firstOrNull().orEmpty()
@@ -130,10 +131,10 @@ class Runner(private val scope: CoroutineScope, private val snackbar: SnackbarHo
             text = { Text(d.message) },
             confirmButton = {
                 TextButton(onClick = { if (d.onYes != null) d.onYes.invoke() else dialog = null }) {
-                    Text(if (d.onYes != null) "Yes" else "OK")
+                    Text(if (d.onYes != null) L("Yes", "Da") else L("OK", "U redu"))
                 }
             },
-            dismissButton = if (d.onYes != null) ({ TextButton(onClick = { dialog = null }) { Text("No") } }) else null,
+            dismissButton = if (d.onYes != null) ({ TextButton(onClick = { dialog = null }) { Text(L("No", "Ne")) } }) else null,
         )
     }
 }
@@ -199,7 +200,7 @@ fun AmountField(
         label = { Text(label) },
         singleLine = true,
         isError = isError || bad || (!allowEmpty && value.isBlank() && isError),
-        supportingText = if (bad) ({ Text("Use digits, e.g. ${Fmt.amountInput(1250)}") }) else null,
+        supportingText = if (bad) ({ Text(L("Use digits, e.g. ", "Koristi cifre, npr. ") + Fmt.amountInput(1250)) }) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = modifier.fillMaxWidth(),
     )
@@ -217,9 +218,9 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
         placeholder = { Text(Fmt.datePattern) },
         singleLine = true,
         isError = isError || bad,
-        supportingText = if (bad) ({ Text("Enter a date like ${Fmt.date(LocalDate(2026, 3, 15))}") }) else null,
+        supportingText = if (bad) ({ Text(L("Enter a date like ", "Unesi datum kao ") + Fmt.date(LocalDate(2026, 3, 15))) }) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        trailingIcon = { IconButton(onClick = { picking = true }) { Icon(Icons.Filled.CalendarMonth, "Choose date") } },
+        trailingIcon = { IconButton(onClick = { picking = true }) { Icon(Icons.Filled.CalendarMonth, L("Choose date", "Izaberi datum")) } },
         modifier = modifier.fillMaxWidth(),
     )
     if (picking) {
@@ -233,9 +234,9 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
                         onChange(Fmt.date(Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date))
                     }
                     picking = false
-                }) { Text("OK") }
+                }) { Text(L("OK", "U redu")) }
             },
-            dismissButton = { TextButton(onClick = { picking = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { picking = false }) { Text(L("Cancel", "Otkaži")) } },
         ) { DatePicker(state = state) }
     }
 }
@@ -245,10 +246,10 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
 @Composable
 fun MonthSelector(period: YearMonth, onChange: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-        IconButton(onClick = { onChange(period.previous()) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month") }
+        IconButton(onClick = { onChange(period.previous()) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, L("Previous month", "Prethodni mjesec")) }
         Text(period.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
-        IconButton(onClick = { onChange(period.next()) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month") }
+        IconButton(onClick = { onChange(period.next()) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, L("Next month", "Sljedeći mjesec")) }
     }
 }
 
@@ -290,14 +291,14 @@ fun LocalDate.text() = Fmt.date(this)
 fun InfoTip(title: String, text: String) {
     var open by remember { mutableStateOf(false) }
     IconButton(onClick = { open = true }) {
-        Icon(androidx.compose.material.icons.Icons.Outlined.Info, "About $title", tint = MaterialTheme.colorScheme.primary)
+        Icon(androidx.compose.material.icons.Icons.Outlined.Info, title, tint = MaterialTheme.colorScheme.primary)
     }
     if (open) {
         AlertDialog(
             onDismissRequest = { open = false },
             title = { Text(title) },
             text = { Text(text) },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("OK") } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(L("OK", "U redu")) } },
         )
     }
 }

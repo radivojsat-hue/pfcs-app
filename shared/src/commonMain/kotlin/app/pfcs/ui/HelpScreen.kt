@@ -19,31 +19,53 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import app.pfcs.core.I18n
+import app.pfcs.core.L
+import app.pfcs.core.Lang
 
 /** Help texts, shown in the Help screen and in the (i) tips next to fields. Works without internet. */
 object Help {
-    const val REFUND =
-        "Link a refund to the expense it pays back. The refund then uses the category of that expense, " +
-            "cannot be dated before it and cannot be larger than what is left to refund.\n\n" +
-            "Leave it as No link for money back that belongs to no recorded expense; then choose an Expense category."
+    val REFUND: String
+        get() = L(
+            "Link a refund to the expense it pays back. The refund then uses the category of that expense, " +
+                "cannot be dated before it and cannot be larger than what is left to refund.\n\n" +
+                "Leave it as No link for money back that belongs to no recorded expense; then choose an Expense category.",
+            "Poveži povrat sa troškom koji vraća. Povrat tada koristi kategoriju tog troška, " +
+                "ne može imati datum prije njega i ne može biti veći od iznosa koji je ostao za povrat.\n\n" +
+                "Ostavi Bez veze za novac koji nije vezan ni za jedan uneseni trošak; tada izaberi kategoriju troška.",
+        )
 
-    const val FEE =
-        "A fee the bank takes for the transfer. It leaves the From account together with the amount and counts once, " +
-            "as an expense in the category for transfer fees (Settings > Money), unless you choose another category here.\n\n" +
-            "Leave it empty if there is no fee."
+    val FEE: String
+        get() = L(
+            "A fee the bank takes for the transfer. It leaves the From account together with the amount and counts once, " +
+                "as an expense in the category for transfer fees (Settings > Money), unless you choose another category here.\n\n" +
+                "Leave it empty if there is no fee.",
+            "Provizija koju banka naplati za prenos. Skida se sa računa Sa zajedno sa iznosom i računa se jednom, " +
+                "kao trošak u kategoriji za provizije (Postavke > Novac), osim ako ovdje izabereš drugu kategoriju.\n\n" +
+                "Ostavi prazno ako provizije nema.",
+        )
 
-    const val BUDGET =
-        "Plan one amount per category and month.\n\n" +
-            "Empty means Not budgeted: there is no plan. 0 means you plan to spend nothing.\n\n" +
-            "Typed amounts are yellow until you tap Save budget. Discard brings back the saved amounts. " +
-            "Copy previous fills in last month's plan for you to check and save."
+    val BUDGET: String
+        get() = L(
+            "Plan one amount per category and month.\n\n" +
+                "Empty means Not budgeted: there is no plan. 0 means you plan to spend nothing.\n\n" +
+                "Typed amounts are yellow until you tap Save budget. Discard brings back the saved amounts. " +
+                "Copy previous fills in last month's plan for you to check and save.",
+            "Planiraj jedan iznos po kategoriji i mjesecu.\n\n" +
+                "Prazno znači Nije planirano: plana nema. 0 znači da planiraš da ne potrošiš ništa.\n\n" +
+                "Upisani iznosi su žuti dok ne dodirneš Sačuvaj budžet. Odbaci vraća sačuvane iznose. " +
+                "Kopiraj prethodni popunjava plan prošlog mjeseca, da ga provjeriš i sačuvaš.",
+        )
 
     data class Topic(val title: String, val text: String)
 
-    val TOPICS = listOf(
+    val TOPICS: List<Topic>
+        get() = if (I18n.lang == Lang.Srpski) topicsSr() else topicsEn()
+
+    private fun topicsEn() = listOf(
         Topic(
             "Getting started",
-            "1. Setup: check your accounts. Set each account's opening balance and the date it applies from.\n" +
+            "1. Accounts: check your accounts. Set each account's opening balance and the date it applies from.\n" +
                 "2. Settings > Money: choose your currency before the first entry. After that it is locked.\n" +
                 "3. Tap Add to record money coming in and going out.\n" +
                 "4. Budget: plan the month if you want to compare plan and reality.\n" +
@@ -66,7 +88,7 @@ object Help {
                 "Edit: change it. It keeps its ID; the type cannot change.\n\n" +
                 "Void: cancel it. It stays in the history as Voided and no longer counts in balances and totals. " +
                 "An expense with active refunds can be voided only after its refunds.\n\n" +
-                "Restore: count a voided record again. Show > Voided lists them.",
+                "Restore: count a voided record again. Show Voided to list them.",
         ),
         Topic("Budget", BUDGET),
         Topic(
@@ -79,13 +101,13 @@ object Help {
         ),
         Topic(
             "Accounts and categories",
-            "Setup lists your accounts and categories. Tap one to change it.\n\n" +
+            "The Accounts tab lists your accounts and categories. Tap one to change it.\n\n" +
                 "Deactivate hides it from new entries but keeps its history. Delete works only for one that was never used.\n\n" +
                 "An account's opening date cannot move past its first transaction.",
         ),
         Topic(
             "Your data and backups",
-            "All data stays on this phone. There is no account, login or server.\n\n" +
+            "All data stays on this phone. There is no login or server.\n\n" +
                 "Settings > Data > Save backup writes everything to a file; keep it somewhere safe, such as your e-mail or cloud drive. " +
                 "Restore backup replaces all data in the app with the file, for example on a new phone.\n\n" +
                 "Uninstalling the app deletes its data, so save a backup first.",
@@ -94,9 +116,69 @@ object Help {
             "Questions",
             "Why can't I change the currency?\nIt is locked once records exist, because all amounts are in that currency.\n\n" +
                 "Why is 'Transfer fees' missing from the Expense categories?\nFees are recorded with the transfer they belong to.\n\n" +
-                "Why was my date refused?\nA record cannot be dated before the account's opening date. Change the opening date in Setup if needed.\n\n" +
+                "Why was my date refused?\nA record cannot be dated before the account's opening date. Change the opening date in Accounts if needed.\n\n" +
                 "The app warned that a balance is below zero. Was it saved?\nYes. The warning is only a reminder.\n\n" +
-                "Does it work like the Excel PFCS?\nYes: the same rules, IDs and categories.",
+                "How do I change the language?\nSettings > Appearance > Language.",
+        ),
+    )
+
+    private fun topicsSr() = listOf(
+        Topic(
+            "Prvi koraci",
+            "1. Računi: provjeri svoje račune. Za svaki unesi početno stanje i datum od kojeg važi.\n" +
+                "2. Postavke > Novac: izaberi valutu prije prvog unosa. Poslije toga je zaključana.\n" +
+                "3. Dodirni Dodaj da uneseš novac koji dolazi i odlazi.\n" +
+                "4. Budžet: isplaniraj mjesec ako želiš da porediš plan i stvarnost.\n" +
+                "5. Pregled: stanja računa, prihodi i troškovi mjeseca i posljednjih 12 mjeseci.",
+        ),
+        Topic(
+            "Četiri tipa unosa",
+            "Prihod: novac koji primaš, npr. plata. Povećava stanje računa.\n\n" +
+                "Trošak: novac koji potrošiš. Smanjuje stanje računa.\n\n" +
+                "Povrat: novac koji dobiješ nazad za nešto što si kupio. Povećava stanje i smanjuje troškove " +
+                "u mjesecu kada ga primiš.\n\n" +
+                "Prenos: novac koji ide između tvojih računa, npr. sa tekućeg na štednju. " +
+                "Nije ni prihod ni trošak.",
+        ),
+        Topic("Povrati", REFUND),
+        Topic("Prenosi i provizije", FEE + "\n\nRačuni Sa i Na moraju biti različiti."),
+        Topic(
+            "Izmjena, poništavanje i vraćanje",
+            "Dodirni zapis u Transakcijama da ga vidiš.\n\n" +
+                "Izmijeni: promijeni ga. Zadržava isti ID; tip se ne može promijeniti.\n\n" +
+                "Poništi: otkaži ga. Ostaje u istoriji kao poništen i više se ne računa u stanja i zbirove. " +
+                "Trošak sa aktivnim povratima može se poništiti tek kada se ponište povrati.\n\n" +
+                "Vrati: ponovo računaj poništen zapis. Izaberi Poništeni da ih vidiš.",
+        ),
+        Topic("Budžet", BUDGET),
+        Topic(
+            "Pregled",
+            "Mjesec biraš strelicama.\n\n" +
+                "Ukupno stanje: svi računi danas. Prihodi, troškovi i razlika: izabrani mjesec. " +
+                "Troškovi su neto: povrati se oduzimaju, a provizije za prenos se uračunavaju.\n\n" +
+                "Računi: svaki aktivni račun i njegov udio u ukupnom. Budžet: plan i stvarno po kategoriji. " +
+                "12 mjeseci: prihodi i troškovi do izabranog mjeseca.",
+        ),
+        Topic(
+            "Računi i kategorije",
+            "Kartica Računi prikazuje tvoje račune i kategorije. Dodirni jedan da ga promijeniš.\n\n" +
+                "Deaktiviraj ga sklanja iz novih unosa, ali čuva istoriju. Brisanje radi samo za ono što nikad nije korišteno.\n\n" +
+                "Datum početnog stanja računa ne može biti poslije njegove prve transakcije.",
+        ),
+        Topic(
+            "Tvoji podaci i rezervne kopije",
+            "Svi podaci ostaju na ovom telefonu. Nema prijave ni servera.\n\n" +
+                "Postavke > Podaci > Sačuvaj kopiju upisuje sve u fajl; čuvaj ga na sigurnom, npr. u e-mailu ili na cloud disku. " +
+                "Vrati kopiju zamjenjuje sve podatke u aplikaciji podacima iz fajla, npr. na novom telefonu.\n\n" +
+                "Deinstaliranjem aplikacije brišu se i podaci, zato prvo sačuvaj kopiju.",
+        ),
+        Topic(
+            "Česta pitanja",
+            "Zašto ne mogu promijeniti valutu?\nZaključana je čim postoje zapisi, jer su svi iznosi u toj valuti.\n\n" +
+                "Zašto 'Provizije za prenos' nema među kategorijama troška?\nProvizija se unosi zajedno sa prenosom kojem pripada.\n\n" +
+                "Zašto datum nije prihvaćen?\nZapis ne može imati datum prije datuma početnog stanja računa. Po potrebi ga promijeni u Računima.\n\n" +
+                "Aplikacija je upozorila da je stanje ispod nule. Da li je sačuvano?\nJeste. Upozorenje je samo podsjetnik.\n\n" +
+                "Kako da promijenim jezik?\nPostavke > Izgled > Jezik.",
         ),
     )
 }
@@ -105,7 +187,7 @@ object Help {
 fun HelpScreen(modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(0) }
     ScreenColumn(modifier) {
-        Text("How PFCS works", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(L("How PFCS works", "Kako PFCS radi"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Help.TOPICS.forEachIndexed { i, t ->
             SectionCard(null, Modifier.animateContentSize()) {
                 Row(Modifier.fillMaxWidth().clickable { open = if (open == i) -1 else i }, verticalAlignment = Alignment.CenterVertically) {

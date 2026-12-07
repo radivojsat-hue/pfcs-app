@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-enum class ThemeMode(val label: String) { System("System"), Light("Light"), Dark("Dark") }
+enum class ThemeMode { System, Light, Dark }
 
 @Serializable
 enum class DateStyle(val label: String, val sep: Char, val order: String) {
@@ -35,6 +35,7 @@ data class Prefs(
     val defaultEntryType: EntryType = EntryType.Expense,
     /** Ask for fingerprint, face or the phone PIN when the app opens. */
     val appLock: Boolean = false,
+    val language: AppLanguage = AppLanguage.System,
 ) {
     fun encode(): String = json.encodeToString(serializer(), this)
 

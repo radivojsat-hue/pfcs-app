@@ -28,6 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pfcs.core.L
+import app.pfcs.core.label
 import app.pfcs.core.EntryType
 import app.pfcs.core.Fmt
 import app.pfcs.core.Ledger
@@ -54,12 +56,12 @@ fun historyRows(l: Ledger): List<HistoryRow> {
     val tx = l.transactions.map { t ->
         val type = EntryType.valueOf(t.type.name)
         val cat = l.category(t.categoryId)?.name ?: t.categoryId
-        val detail = listOf(acc(t.accountId), t.payee, t.description, t.relatedId?.let { "refund of $it" } ?: "")
+        val detail = listOf(acc(t.accountId), t.payee, t.description, t.relatedId?.let { L("refund of ", "povrat za ") + it } ?: "")
             .filter { it.isNotBlank() }.joinToString(" · ")
         HistoryRow(t.id, t.date, type, cat, detail, t.amount, if (type == EntryType.Expense) -1 else 1, t.isVoided, t.createdAt)
     }
     val tr = l.transfers.map { t ->
-        val detail = listOf(if (t.fee > 0) "fee ${Fmt.money(t.fee)}" else "", t.payee, t.description)
+        val detail = listOf(if (t.fee > 0) L("fee ", "provizija ") + Fmt.money(t.fee) else "", t.payee, t.description)
             .filter { it.isNotBlank() }.joinToString(" · ")
         HistoryRow(t.id, t.date, EntryType.Transfer, "${acc(t.fromAccountId)} → ${acc(t.toAccountId)}", detail, t.amount, 0, t.isVoided, t.createdAt)
     }
@@ -67,6 +69,12 @@ fun historyRows(l: Ledger): List<HistoryRow> {
 }
 
 enum class Show { Active, Voided, All }
+
+fun Show.label() = when (this) {
+    Show.Active -> L("Active", "Aktivni")
+    Show.Voided -> L("Voided", "Poništeni")
+    Show.All -> L("All", "Svi")
+}
 
 @Composable
 fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -88,17 +96,17 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
     Column(modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Show.entries.forEach { s -> FilterChip(show == s, { show = s }, { Text(s.name) }) }
+                Show.entries.forEach { s -> FilterChip(show == s, { show = s }, { Text(s.label()) }) }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(type == null, { type = null }, { Text("All") })
-                EntryType.entries.forEach { e -> FilterChip(type == e, { type = if (type == e) null else e }, { Text(e.name) }) }
+                FilterChip(type == null, { type = null }, { Text(L("All", "Sve")) })
+                EntryType.entries.forEach { e -> FilterChip(type == e, { type = if (type == e) null else e }, { Text(e.label()) }) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DateField("From", from, { from = it }, Modifier.weight(1f))
-                DateField("To", to, { to = it }, Modifier.weight(1f))
+                DateField(L("From", "Od"), from, { from = it }, Modifier.weight(1f))
+                DateField(L("To", "Do"), to, { to = it }, Modifier.weight(1f))
             }
-            Text("Showing ${rows.size} of ${all.size} record(s), newest first", style = MaterialTheme.typography.labelMedium)
+            Text(L("Showing ${rows.size} of ${all.size} record(s), newest first", "Prikazano ${rows.size} od ${all.size}, najnoviji prvi"), style = MaterialTheme.typography.labelMedium)
         }
         HorizontalDivider()
         LazyColumn(Modifier.fillMaxSize()) {
@@ -110,8 +118,8 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
                 ) {
                     Column(Modifier.weight(1f)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Tag(r.type.name, typeColor(r.type))
-                            if (r.voided) Tag("Voided", MaterialTheme.colorScheme.outline)
+                            Tag(r.type.label(), typeColor(r.type))
+                            if (r.voided) Tag(L("Voided", "Poništen"), MaterialTheme.colorScheme.outline)
                             Text(r.date.text() + " · " + r.id, style = MaterialTheme.typography.labelSmall)
                         }
                         Text(r.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -126,7 +134,7 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
                 }
                 HorizontalDivider()
             }
-            item { Text("Amounts in $cur", Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall) }
+            item { Text(L("Amounts in ", "Iznosi u ") + cur, Modifier.padding(16.dp), style = MaterialTheme.typography.labelSmall) }
         }
     }
 
@@ -138,15 +146,15 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
             text = { Text(pfcs.summary(sel.id).replace("  |  ", "\n") + if (sel.voided) "\n\nVoided" else "") },
             confirmButton = {
                 if (!sel.voided) {
-                    TextButton(onClick = { selected = null; onEdit(sel.id) }) { Text("Edit") }
+                    TextButton(onClick = { selected = null; onEdit(sel.id) }) { Text(L("Edit", "Izmijeni")) }
                 } else {
-                    TextButton(onClick = { selected = null; runner.run({ pfcs.restore(sel.id, it) }) }) { Text("Restore") }
+                    TextButton(onClick = { selected = null; runner.run({ pfcs.restore(sel.id, it) }) }) { Text(L("Restore", "Vrati")) }
                 }
             },
             dismissButton = {
                 Row {
-                    if (!sel.voided) TextButton(onClick = { selected = null; runner.run({ pfcs.void(sel.id, it) }) }) { Text("Void") }
-                    TextButton(onClick = { selected = null }) { Text("Close") }
+                    if (!sel.voided) TextButton(onClick = { selected = null; runner.run({ pfcs.void(sel.id, it) }) }) { Text(L("Void", "Poništi")) }
+                    TextButton(onClick = { selected = null }) { Text(L("Close", "Zatvori")) }
                 }
             },
         )

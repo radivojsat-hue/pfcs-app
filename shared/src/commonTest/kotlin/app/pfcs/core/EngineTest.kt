@@ -348,3 +348,28 @@ class PrefsTest {
         assertEquals(25, p.ledger.value.categories.size)
     }
 }
+
+class I18nTest {
+    @Test fun phoneLanguageDecides() {
+        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "bs"))
+        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "hr"))
+        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "sr-Latn"))
+        assertEquals(Lang.English, I18n.resolve(AppLanguage.System, "de"))
+        assertEquals(Lang.English, I18n.resolve(AppLanguage.English, "sr"))
+        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.Srpski, "en"))
+    }
+
+    @Test fun serbianStartingData() {
+        try {
+            I18n.lang = Lang.Srpski
+            val l = Defaults.ledger(LocalDateTime(2026, 1, 1, 9, 0), Defaults.currencyFor("BA"))
+            assertEquals("BAM", l.settings.baseCurrency)
+            assertEquals("Tekući račun", l.accounts[0].name)
+            assertEquals("Provizije za prenos", l.category(l.settings.transferFeeCategoryId)?.name)
+            assertEquals(25, l.categories.size)
+            assertEquals("Januar 2026", YearMonth(2026, 1).toString())
+        } finally {
+            I18n.lang = Lang.English
+        }
+    }
+}

@@ -17,6 +17,41 @@ object Defaults {
         "TRY" to "Turkish lira", "CAD" to "Canadian dollar", "AUD" to "Australian dollar", "JPY" to "Japanese yen",
     )
 
+    private val CURRENCY_SR = mapOf(
+        "EUR" to "Euro", "BAM" to "Konvertibilna marka", "RSD" to "Srpski dinar", "HRK" to "Hrvatska kuna",
+        "MKD" to "Makedonski denar", "CHF" to "Švajcarski franak", "GBP" to "Britanska funta", "USD" to "Američki dolar",
+        "HUF" to "Mađarska forinta", "PLN" to "Poljski zlot", "CZK" to "Češka kruna", "SEK" to "Švedska kruna",
+        "NOK" to "Norveška kruna", "DKK" to "Danska kruna", "RON" to "Rumunski lej", "BGN" to "Bugarski lev",
+        "TRY" to "Turska lira", "CAD" to "Kanadski dolar", "AUD" to "Australijski dolar", "JPY" to "Japanski jen",
+    )
+
+    fun currencyName(code: String): String =
+        (if (I18n.lang == Lang.Srpski) CURRENCY_SR[code] else null) ?: CURRENCIES.firstOrNull { it.first == code }?.second ?: code
+
+    private val INCOME_SR = listOf(
+        "Plata" to "Posao", "Bonus" to "Posao", "Dodatni prihod" to "Posao",
+        "Kamate i dividende" to "Finansije", "Primljeni pokloni" to "Ostalo", "Ostali prihodi" to "Ostalo",
+    )
+    private val EXPENSE_SR = listOf(
+        "Stanarina ili kredit za stan" to "Dom", "Režije" to "Dom", "Telefon i internet" to "Dom",
+        "Namirnice" to "Svakodnevno", "Restorani i kafići" to "Svakodnevno", "Odjeća i obuća" to "Svakodnevno",
+        "Lična njega" to "Svakodnevno", "Prevoz" to "Prevoz", "Automobil" to "Prevoz", "Zdravlje" to "Zdravlje",
+        "Osiguranje" to "Finansije", "Djeca" to "Porodica", "Obrazovanje" to "Porodica", "Zabava" to "Slobodno vrijeme",
+        "Putovanja" to "Slobodno vrijeme", "Pretplate" to "Slobodno vrijeme", "Pokloni i donacije" to "Ostalo",
+        "Ostali troškovi" to "Ostalo", "Provizije za prenos" to "Finansije",
+    )
+
+    /** Starting currency from the phone's country; EUR when unknown. */
+    fun currencyFor(country: String): String = when (country.uppercase()) {
+        "BA" -> "BAM"
+        "RS" -> "RSD"
+        "MK" -> "MKD"
+        "CH" -> "CHF"
+        "GB" -> "GBP"
+        "US" -> "USD"
+        else -> "EUR"
+    }
+
     private val INCOME = listOf(
         "Salary" to "Work", "Bonus" to "Work", "Side income" to "Work",
         "Interest and dividends" to "Finance", "Gifts received" to "Other", "Other income" to "Other",
@@ -31,17 +66,19 @@ object Defaults {
     )
 
     /** Accounts open on the first day of the current month, so entries can start right away. */
-    fun ledger(now: LocalDateTime): Ledger {
+    fun ledger(now: LocalDateTime, currency: String = "EUR"): Ledger {
+        val sr = I18n.lang == Lang.Srpski
         val opening = LocalDate(now.year, now.monthNumber, 1)
-        val accounts = listOf("Main Bank" to "Bank", "Cash" to "Cash", "Savings" to "Savings").mapIndexed { i, (n, t) ->
+        val accounts = (if (sr) listOf("Tekući račun" to "Bank", "Gotovina" to "Cash", "Štednja" to "Savings")
+            else listOf("Main Bank" to "Bank", "Cash" to "Cash", "Savings" to "Savings")).mapIndexed { i, (n, t) ->
             Account("ACC-" + (i + 1).toString().padStart(3, '0'), n, t, 0, opening, createdAt = now, updatedAt = now)
         }
-        val cats = INCOME.mapIndexed { i, (n, g) ->
+        val cats = (if (sr) INCOME_SR else INCOME).mapIndexed { i, (n, g) ->
             Category("CAT-INC-" + (i + 1).toString().padStart(3, '0'), n, CategoryType.Income, g, i + 1, true, now)
-        } + EXPENSE.mapIndexed { i, (n, g) ->
+        } + (if (sr) EXPENSE_SR else EXPENSE).mapIndexed { i, (n, g) ->
             Category("CAT-EXP-" + (i + 1).toString().padStart(3, '0'), n, CategoryType.Expense, g, i + 1, true, now)
         }
-        return Ledger(accounts = accounts, categories = cats, settings = Settings("EUR", "CAT-EXP-019"))
+        return Ledger(accounts = accounts, categories = cats, settings = Settings(currency, "CAT-EXP-019"))
     }
 }
 

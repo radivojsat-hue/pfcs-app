@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.pfcs.core.L
+import app.pfcs.core.label
 import app.pfcs.core.BudgetStatus
 import app.pfcs.core.CategoryType
 import app.pfcs.core.Confirm
@@ -52,16 +54,16 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
     val changes = drafts.filter { (id, text) -> text.trim() != savedText(id) }
 
     ScreenColumn(modifier) {
-        MonthSelector(period, { if (changes.isEmpty()) onPeriod(it) else runner.dialog = DialogState("Unsaved changes", "Save budget or Discard changes first.") })
+        MonthSelector(period, { if (changes.isEmpty()) onPeriod(it) else runner.dialog = DialogState(L("Unsaved changes", "Nesačuvane izmjene"), L("Save budget or Discard changes first.", "Prvo sačuvaj budžet ili odbaci izmjene.")) })
         SectionCard(null) {
             Row(Modifier.fillMaxWidth()) {
-                Stat("PLANNED EXPENSES", planned, Modifier.weight(1f))
-                Stat("ACTUAL", actual, Modifier.weight(1f))
-                Stat("LEFT", planned - actual, Modifier.weight(1f), if (planned - actual < 0) ExpenseColor else IncomeColor)
+                Stat(L("PLANNED EXPENSES", "PLANIRANI TROŠKOVI"), planned, Modifier.weight(1f))
+                Stat(L("ACTUAL", "STVARNO"), actual, Modifier.weight(1f))
+                Stat(L("LEFT", "PREOSTALO"), planned - actual, Modifier.weight(1f), if (planned - actual < 0) ExpenseColor else IncomeColor)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Amounts in $cur. Empty = Not budgeted, 0 = budget of zero.", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                InfoTip("Budget", Help.BUDGET)
+                Text(L("Amounts in $cur. Empty = Not budgeted, 0 = budget of zero.", "Iznosi u $cur. Prazno = nije planirano, 0 = plan od nule."), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                InfoTip(L("Budget", "Budžet"), Help.BUDGET)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -69,24 +71,28 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
                 val prev = pfcs.previousMonthBudget(period)
                 val savedNow = rows.count { it.planned != null }
                 runner.run({ confirmed ->
-                    if (prev.isEmpty()) return@run Outcome.Rejected("No budget was found for ${period.previous()}.")
+                    if (prev.isEmpty()) return@run Outcome.Rejected(L("No budget was found for ${period.previous()}.", "Nema budžeta za ${period.previous()}."))
                     if ((savedNow > 0 || changes.isNotEmpty()) && Confirm.CopyBudget !in confirmed) {
-                        return@run Outcome.Ask(Confirm.CopyBudget, "Copy previous month",
-                            "$period already has $savedNow saved amount(s) and ${changes.size} unsaved change(s).\n" +
+                        return@run Outcome.Ask(Confirm.CopyBudget, L("Copy previous month", "Kopiraj prethodni mjesec"),
+                            L("$period already has $savedNow saved amount(s) and ${changes.size} unsaved change(s).\n" +
                                 "Copying replaces the amounts on screen for categories that had a budget in ${period.previous()}. " +
-                                "Nothing is stored until you tap Save budget.\n\nContinue?")
+                                "Nothing is stored until you tap Save budget.\n\nContinue?",
+                                "$period već ima sačuvanih iznosa: $savedNow, nesačuvanih izmjena: ${changes.size}.\n" +
+                                "Kopiranje zamjenjuje iznose na ekranu za kategorije koje su imale plan u ${period.previous()}. " +
+                                "Ništa se ne čuva dok ne dodirneš Sačuvaj budžet.\n\nNastaviti?"))
                     }
                     prev.forEach { (id, v) -> drafts[id] = Fmt.amountInput(v) }
-                    Outcome.Done("COPY", "${prev.size} amount(s) copied from ${period.previous()}. Review them and tap Save budget.")
+                    Outcome.Done("COPY", L("${prev.size} amount(s) copied from ${period.previous()}. Review them and tap Save budget.",
+                        "Kopirano iznosa iz ${period.previous()}: ${prev.size}. Provjeri ih i dodirni Sačuvaj budžet."))
                 })
-            }, modifier = Modifier.weight(1f)) { Text("Copy previous") }
-            OutlinedButton(onClick = { drafts.clear() }, enabled = changes.isNotEmpty(), modifier = Modifier.weight(1f)) { Text("Discard") }
+            }, modifier = Modifier.weight(1f)) { Text(L("Copy previous", "Kopiraj prethodni")) }
+            OutlinedButton(onClick = { drafts.clear() }, enabled = changes.isNotEmpty(), modifier = Modifier.weight(1f)) { Text(L("Discard", "Odbaci")) }
         }
         Button(
             onClick = {
                 val bad = changes.filter { (_, t) -> t.isNotBlank() && Parse.amount(t) == null }
                 if (bad.isNotEmpty()) {
-                    runner.dialog = DialogState("Please check", "Nothing was saved. These amounts are not valid (use 0 or more):\n" +
+                    runner.dialog = DialogState(L("Please check", "Provjeri"), L("Nothing was saved. These amounts are not valid (use 0 or more):\n", "Ništa nije sačuvano. Ovi iznosi nisu ispravni (koristi 0 ili više):\n") +
                         bad.keys.joinToString("\n") { "- " + (ledger.category(it)?.name ?: it) })
                     return@Button
                 }
@@ -95,21 +101,21 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
             },
             enabled = changes.isNotEmpty(),
             modifier = Modifier.fillMaxWidth(),
-        ) { Text(if (changes.isEmpty()) "Save budget" else "Save budget (${changes.size} change(s))") }
+        ) { Text(if (changes.isEmpty()) L("Save budget", "Sačuvaj budžet") else L("Save budget", "Sačuvaj budžet") + " (${changes.size})") }
 
         listOf(CategoryType.Income, CategoryType.Expense).forEach { type ->
-            SectionCard(type.name.uppercase()) {
+            SectionCard(type.label().uppercase()) {
                 rows.filter { it.category.type == type }.forEach { r ->
                     val id = r.category.id
                     val text = drafts[id] ?: savedText(id)
                     val unsaved = id in changes
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Column(Modifier.weight(1f)) {
-                            Text(r.category.name + if (!r.category.isActive) " (inactive)" else "", fontWeight = FontWeight.SemiBold,
+                            Text(r.category.name + if (!r.category.isActive) L(" (inactive)", " (neaktivan)") else "", fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("Actual ${Fmt.money(r.actual)}", style = MaterialTheme.typography.bodySmall)
+                            Text(L("Actual ", "Stvarno ") + Fmt.money(r.actual), style = MaterialTheme.typography.bodySmall)
                             Text(
-                                if (unsaved) "Not saved" else r.status.label + (r.variance?.let { " · ${Fmt.money(it)}" } ?: ""),
+                                if (unsaved) L("Not saved", "Nije sačuvano") else r.status.label() + (r.variance?.let { " · ${Fmt.money(it)}" } ?: ""),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = when {
                                     unsaved -> MaterialTheme.colorScheme.onSurfaceVariant

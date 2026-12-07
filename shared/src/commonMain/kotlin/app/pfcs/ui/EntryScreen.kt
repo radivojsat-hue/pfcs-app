@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.pfcs.core.L
+import app.pfcs.core.label
 import app.pfcs.core.CategoryType
 import app.pfcs.core.EntryInput
 import app.pfcs.core.EntryType
@@ -62,7 +64,7 @@ fun EntryScreen(
 
     // Accounts: active ones, plus the one already on the record being edited.
     val accounts = ledger.accounts.filter { it.isActive || it.id == account || it.id == toAccount }
-        .map { Choice(it.id, it.name + if (it.isActive) "" else " (inactive)") }
+        .map { Choice(it.id, it.name + if (it.isActive) "" else L(" (inactive)", " (neaktivan)")) }
     val feeId = ledger.settings.transferFeeCategoryId
     val catType = if (type == EntryType.Income) CategoryType.Income else CategoryType.Expense
     val categories = Reports.sortedCategories(ledger).filter {
@@ -84,47 +86,47 @@ fun EntryScreen(
                     shape = SegmentedButtonDefaults.itemShape(i, EntryType.entries.size),
                     enabled = editId == null || type == t,
                     colors = SegmentedButtonDefaults.colors(activeContainerColor = typeColor(t).copy(alpha = 0.18f), activeContentColor = typeColor(t)),
-                ) { Text(t.name, maxLines = 1) }
+                ) { Text(t.label(), maxLines = 1) }
             }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DateField("Date", date, { date = it }, Modifier.weight(1f))
-            AmountField("Amount ($cur)", amount, { amount = it }, Modifier.weight(1f))
+            DateField(L("Date", "Datum"), date, { date = it }, Modifier.weight(1f))
+            AmountField(L("Amount", "Iznos") + " ($cur)", amount, { amount = it }, Modifier.weight(1f))
         }
 
         if (type == EntryType.Transfer) {
-            Picker("From account", accounts, account, { account = it })
-            Picker("To account", accounts, toAccount, { toAccount = it })
+            Picker(L("From account", "Sa računa"), accounts, account, { account = it })
+            Picker(L("To account", "Na račun"), accounts, toAccount, { toAccount = it })
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AmountField("Fee (optional)", fee, { fee = it }, Modifier.weight(1f))
-                InfoTip("Transfer fee", Help.FEE)
+                AmountField(L("Fee (optional)", "Provizija (opciono)"), fee, { fee = it }, Modifier.weight(1f))
+                InfoTip(L("Transfer fee", "Provizija za prenos"), Help.FEE)
                 if (Parse.amount(fee)?.let { it > 0 } == true) {
-                    Picker("Fee category", categories, category, { category = it }, Modifier.weight(1f),
-                        emptyLabel = "Default: ${ledger.category(feeId)?.name}")
+                    Picker(L("Fee category", "Kategorija provizije"), categories, category, { category = it }, Modifier.weight(1f),
+                        emptyLabel = L("Default: ", "Podrazumijevano: ") + ledger.category(feeId)?.name)
                 }
             }
         } else {
-            Picker("Account", accounts, account, { account = it })
+            Picker(L("Account", "Račun"), accounts, account, { account = it })
             if (type == EntryType.Refund) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Picker("Refund of expense (optional)", refundable, related, { related = it }, Modifier.weight(1f), emptyLabel = "No link")
-                    InfoTip("Linked refund", Help.REFUND)
+                    Picker(L("Refund of expense (optional)", "Povrat troška (opciono)"), refundable, related, { related = it }, Modifier.weight(1f), emptyLabel = L("No link", "Bez veze"))
+                    InfoTip(L("Linked refund", "Povezani povrat"), Help.REFUND)
                 }
             }
             if (type != EntryType.Refund || related == null) {
-                Picker(if (type == EntryType.Income) "Income category" else "Expense category", categories, category, { category = it })
+                Picker(if (type == EntryType.Income) L("Income category", "Kategorija prihoda") else L("Expense category", "Kategorija troška"), categories, category, { category = it })
             } else {
-                Text("A linked refund uses the category of the original expense.", style = MaterialTheme.typography.bodySmall)
+                Text(L("A linked refund uses the category of the original expense.", "Povezani povrat koristi kategoriju originalnog troška."), style = MaterialTheme.typography.bodySmall)
             }
         }
 
-        OutlinedTextField(payee, { payee = it }, label = { Text("Payee") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(descr, { descr = it }, label = { Text("Description") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(notes, { notes = it }, label = { Text("Notes") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(payee, { payee = it }, label = { Text(L("Payee", "Primalac")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(descr, { descr = it }, label = { Text(L("Description", "Opis")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(notes, { notes = it }, label = { Text(L("Notes", "Napomena")) }, modifier = Modifier.fillMaxWidth())
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(52.dp)) { Text("Cancel") }
+            OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(52.dp)) { Text(L("Cancel", "Otkaži")) }
             Button(
                 onClick = {
                     val input = EntryInput(
@@ -137,7 +139,7 @@ fun EntryScreen(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = typeColor(type)),
                 modifier = Modifier.weight(2f).height(52.dp),
-            ) { Text(if (editId != null) "Update ${type.name}" else "Save ${type.name}", fontWeight = FontWeight.SemiBold) }
+            ) { Text(if (editId != null) L("Update ${type.label()}", "Izmijeni ${type.label().lowercase()}") else L("Save ${type.label()}", "Sačuvaj ${type.label().lowercase()}"), fontWeight = FontWeight.SemiBold) }
         }
     }
 }
