@@ -39,9 +39,9 @@ class ScreenshotTest {
         return p
     }
 
-    private fun shot(name: String, content: @Composable (Runner) -> Unit) {
+    private fun shot(name: String, dark: Boolean = false, content: @Composable (Runner) -> Unit) {
         ImageComposeScene(width = 412 * 2, height = 1500 * 2, density = Density(2f)) {
-            MaterialTheme(colorScheme = LightColors) {
+            MaterialTheme(colorScheme = if (dark) DarkColors else LightColors) {
                 val runner = rememberRunner(SnackbarHostState())
                 Scaffold { content(runner) }
             }
@@ -58,6 +58,19 @@ class ScreenshotTest {
     }
 
     @Test fun screens() = screens("", false)
+
+    /** Data started in English, then the app switches to Serbian: starting names follow. */
+    @Test fun switchedToSerbian() {
+        try {
+            app.pfcs.core.I18n.lang = app.pfcs.core.Lang.English
+            val p = sample(false)
+            app.pfcs.core.I18n.lang = app.pfcs.core.Lang.Srpski
+            p.localizeDefaults()
+            shot("sr-switched-history") { HistoryScreen(p, p.ledger.value, it, {}) }
+        } finally {
+            app.pfcs.core.I18n.lang = app.pfcs.core.Lang.English
+        }
+    }
 
     @Test fun screensSerbian() {
         try {
@@ -78,6 +91,7 @@ class ScreenshotTest {
         val jan = YearMonth(2026, 1)
         shot(prefix + "1-dashboard") { DashboardScreen(l, jan, {}) }
         shot(prefix + "2-history") { HistoryScreen(p, l, it, {}) }
+        shot(prefix + "2b-history-expense-dark", dark = true) { HistoryScreen(p, l, it, {}, initialType = EntryType.Expense) }
         shot(prefix + "3-entry-new") { EntryScreen(p, l, it, null, {}) }
         shot(prefix + "4-entry-edit-transfer") { EntryScreen(p, l, it, "TR-000001", {}) }
         shot(prefix + "5-budget") { BudgetScreen(p, l, it, jan, {}) }

@@ -373,3 +373,21 @@ class I18nTest {
         }
     }
 }
+
+class LocalizeTest {
+    @Test
+    fun startingNamesFollowLanguageButCustomNamesStay() {
+        I18n.lang = Lang.English
+        val now = kotlinx.datetime.LocalDateTime(2026, 12, 8, 10, 0)
+        var l = Defaults.ledger(now)
+        l = l.copy(categories = l.categories.map { if (it.id == "CAT-EXP-002") it.copy(name = "Struja") else it })
+        val sr = Defaults.localize(l, Lang.Srpski)
+        kotlin.test.assertEquals("Tekući račun", sr.account("ACC-001")!!.name)
+        kotlin.test.assertEquals("Namirnice", sr.categories.first { it.id == "CAT-EXP-004" }.name)
+        kotlin.test.assertEquals("Svakodnevno", sr.categories.first { it.id == "CAT-EXP-004" }.group)
+        kotlin.test.assertEquals("Struja", sr.categories.first { it.id == "CAT-EXP-002" }.name)
+        val back = Defaults.localize(sr, Lang.English)
+        kotlin.test.assertEquals("Main Bank", back.account("ACC-001")!!.name)
+        kotlin.test.assertEquals("Groceries", back.categories.first { it.id == "CAT-EXP-004" }.name)
+    }
+}

@@ -762,6 +762,18 @@ class Pfcs(
     // Backup
     // ------------------------------------------------------------------
 
+    /** Shows the starting accounts and categories in the app's language; renamed ones stay as they are. */
+    fun localizeDefaults(lang: Lang = I18n.lang) {
+        val next = Defaults.localize(l, lang)
+        val accounts = next.accounts.filter { a -> l.account(a.id) != a }
+        val cats = next.categories.filter { c -> l.categories.firstOrNull { it.id == c.id } != c }
+        if (accounts.isEmpty() && cats.isEmpty()) return
+        commit {
+            accounts.forEach { store.upsertAccount(it) }
+            cats.forEach { store.upsertCategory(it) }
+        }
+    }
+
     fun exportBackup(): String = Backup.encode(l)
 
     fun importBackup(json: String): Outcome {

@@ -114,6 +114,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
     }
     val lang = I18n.resolve(prefs.language, platform.phoneLanguage)
     I18n.lang = lang
+    LaunchedEffect(lang) { pfcs.localizeDefaults(lang) }
     val dark = when (prefs.theme) {
         ThemeMode.System -> isSystemInDarkTheme()
         ThemeMode.Light -> false
@@ -170,7 +171,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                 if (entry == null && page == null) NavigationBar {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(selected = tab == t, onClick = { tab = t },
-                            icon = { Icon(t.icon, null) }, label = { Text(t.label) })
+                            icon = { Icon(t.icon, null) }, label = { Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) })
                     }
                 }
             },

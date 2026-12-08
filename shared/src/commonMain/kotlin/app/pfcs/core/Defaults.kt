@@ -65,6 +65,42 @@ object Defaults {
         "Transfer fees" to "Finance",
     )
 
+    private val ACCOUNTS = listOf("Main Bank", "Cash", "Savings")
+    private val ACCOUNTS_SR = listOf("Tekući račun", "Gotovina", "Štednja")
+
+    private fun idx(id: String, prefix: String): Int? = id.removePrefix(prefix).takeIf { id.startsWith(prefix) }?.toIntOrNull()?.minus(1)
+
+    /**
+     * The starting accounts and categories in the given language. Only records that still carry a starting
+     * name (in either language) are renamed, so names the person typed are never touched.
+     */
+    fun localize(l: Ledger, lang: Lang): Ledger {
+        val sr = lang == Lang.Srpski
+        fun pick(en: String, srName: String) = if (sr) srName else en
+        val accounts = l.accounts.map { a ->
+            val i = idx(a.id, "ACC-") ?: return@map a
+            val en = ACCOUNTS.getOrNull(i) ?: return@map a
+            val s = ACCOUNTS_SR[i]
+            val want = pick(en, s)
+            val taken = l.accounts.any { it.id != a.id && it.name.equals(want, ignoreCase = true) }
+            if ((a.name == en || a.name == s) && !taken) a.copy(name = want) else a
+        }
+        val categories = l.categories.map { c ->
+            val (enList, srList, prefix) = if (c.type == CategoryType.Income) Triple(INCOME, INCOME_SR, "CAT-INC-")
+                else Triple(EXPENSE, EXPENSE_SR, "CAT-EXP-")
+            val i = idx(c.id, prefix) ?: return@map c
+            val (en, enGroup) = enList.getOrNull(i) ?: return@map c
+            val (s, srGroup) = srList[i]
+            var out = c
+            val want = pick(en, s)
+            val taken = l.categories.any { it.id != c.id && it.type == c.type && it.name.equals(want, ignoreCase = true) }
+            if ((c.name == en || c.name == s) && !taken) out = out.copy(name = want)
+            if (c.group == enGroup || c.group == srGroup) out = out.copy(group = pick(enGroup, srGroup))
+            out
+        }
+        return l.copy(accounts = accounts, categories = categories)
+    }
+
     /** Accounts open on the first day of the current month, so entries can start right away. */
     fun ledger(now: LocalDateTime, currency: String = "EUR"): Ledger {
         val sr = I18n.lang == Lang.Srpski

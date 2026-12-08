@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,6 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,9 +81,9 @@ fun Show.label() = when (this) {
 }
 
 @Composable
-fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier) {
+fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier, initialType: EntryType? = null) {
     var show by rememberSaveable { mutableStateOf(Show.Active) }
-    var type by rememberSaveable { mutableStateOf<EntryType?>(null) }
+    var type by rememberSaveable { mutableStateOf(initialType) }
     var from by rememberSaveable { mutableStateOf("") }
     var to by rememberSaveable { mutableStateOf("") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
@@ -100,7 +104,17 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 FilterChip(type == null, { type = null }, { Text(L("All", "Sve")) })
-                EntryType.entries.forEach { e -> FilterChip(type == e, { type = if (type == e) null else e }, { Text(e.label()) }) }
+                EntryType.entries.forEach { e ->
+                    val c = typeColor(e)
+                    FilterChip(type == e, { type = if (type == e) null else e }, { Text(e.label()) },
+                        leadingIcon = { Icon(typeIcon(e), null, Modifier.size(18.dp)) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            labelColor = c, iconColor = c,
+                            selectedContainerColor = c, selectedLabelColor = Color.White, selectedLeadingIconColor = Color.White,
+                        ),
+                        border = FilterChipDefaults.filterChipBorder(enabled = true, selected = type == e, borderColor = c.copy(alpha = 0.6f)),
+                    )
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateField(L("From", "Od"), from, { from = it }, Modifier.weight(1f))
