@@ -58,7 +58,9 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
                 Row(
                     Modifier.fillMaxWidth().clickable { accountDialog = b.account.id }.padding(vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    accountLook(b.account.type).let { (icon, color) -> IconBadge(icon, color) }
                     Column(Modifier.weight(1f)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(b.account.name, fontWeight = FontWeight.SemiBold)

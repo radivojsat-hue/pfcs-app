@@ -11,6 +11,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,43 +62,57 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
     ScreenColumn(modifier) {
         MonthSelector(period, onPeriod)
 
-        SectionCard(null) {
-            Text(L("TOTAL BALANCE", "UKUPNO STANJE") + " · $cur", style = MaterialTheme.typography.labelMedium)
-            Text(Fmt.money(total), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-                color = if (total < 0) ExpenseColor else MaterialTheme.colorScheme.onSurface)
-            Text(L("${active.size} active account(s)", "Aktivnih računa: ${active.size}") + if (inactiveTotal != 0L) L(" · incl. ${Fmt.money(inactiveTotal)} in inactive", " · uklj. ${Fmt.money(inactiveTotal)} na neaktivnim") else "",
-                style = MaterialTheme.typography.bodySmall)
+        // Hero: total balance on a colour gradient.
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(HeroBrush).padding(20.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(L("TOTAL BALANCE", "UKUPNO STANJE") + " · $cur", style = MaterialTheme.typography.labelMedium,
+                    color = Color.White.copy(alpha = 0.85f))
+                Text(Fmt.money(total), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold,
+                    color = if (total < 0) Color(0xFFFFD1D1) else Color.White)
+                Text(L("${active.size} active account(s)", "Aktivnih računa: ${active.size}") +
+                    if (inactiveTotal != 0L) L(" · incl. ${Fmt.money(inactiveTotal)} in inactive", " · uklj. ${Fmt.money(inactiveTotal)} na neaktivnim") else "",
+                    style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
+            }
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(L("INCOME", "PRIHODI"), s.grossIncome, IncomeColor, Modifier.weight(1f),
+            Tile(L("INCOME", "PRIHODI"), s.grossIncome, IncomeColor, Icons.AutoMirrored.Filled.TrendingUp, Modifier.weight(1f),
                 if (planIncome.isEmpty()) L("Not budgeted", "Nije planirano") else L("Budget ", "Plan ") + Fmt.money(planIncome.sumOf { it.planned!! }))
-            Tile(L("EXPENSES", "TROŠKOVI"), s.netExpenses, ExpenseColor, Modifier.weight(1f),
+            Tile(L("EXPENSES", "TROŠKOVI"), s.netExpenses, ExpenseColor, Icons.AutoMirrored.Filled.TrendingDown, Modifier.weight(1f),
                 if (planExpense.isEmpty()) L("Not budgeted", "Nije planirano") else L("Budget ", "Plan ") + Fmt.money(planExpense.sumOf { it.planned!! }))
         }
-        Tile(L("NET", "RAZLIKA"), s.netCashFlow, if (s.netCashFlow < 0) ExpenseColor else IncomeColor, Modifier.fillMaxWidth(),
+        Tile(L("NET", "RAZLIKA"), s.netCashFlow, if (s.netCashFlow < 0) ExpenseColor else RefundColor, Icons.Filled.Savings, Modifier.fillMaxWidth(),
             if (s.grossIncome > 0) L("Kept ${(s.netCashFlow * 100.0 / s.grossIncome).roundToInt()}% of income", "Ostalo ${(s.netCashFlow * 100.0 / s.grossIncome).roundToInt()}% prihoda") else L("No income this month", "Nema prihoda ovog mjeseca"))
         if (s.refunds > 0) {
             Text(L("Expenses: ${Fmt.money(s.grossExpenses)} gross − ${Fmt.money(s.refunds)} refunds", "Troškovi: ${Fmt.money(s.grossExpenses)} bruto − ${Fmt.money(s.refunds)} povrati"), style = MaterialTheme.typography.bodySmall)
         }
 
-        SectionCard(L("ACCOUNTS", "RAČUNI")) {
+        SectionCard(L("EXPENSES BY CATEGORY", "TROŠKOVI PO KATEGORIJAMA"), accent = Coral) {
+            ExpensePie(ledger, period)
+        }
+
+        SectionCard(L("ACCOUNTS", "RAČUNI"), accent = Color(0xFF4F7CFF)) {
             val shares = Reports.largestRemainder(active.map { it.balance })
             active.forEachIndexed { i, b ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(b.account.name, fontWeight = FontWeight.SemiBold)
-                        Text(accountTypeLabel(b.account.type), style = MaterialTheme.typography.bodySmall)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(Fmt.money(b.balance), fontWeight = FontWeight.SemiBold, color = if (b.balance < 0) ExpenseColor else Color.Unspecified)
-                        Text("${shares[i]} %", style = MaterialTheme.typography.bodySmall)
+                val (icon, color) = accountLook(b.account.type)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconBadge(icon, color)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row {
+                            Text(b.account.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(Fmt.money(b.balance), fontWeight = FontWeight.SemiBold, color = if (b.balance < 0) ExpenseColor else Color.Unspecified)
+                        }
+                        LinearProgressIndicator(
+                            progress = { shares[i] / 100f }, color = color, trackColor = color.copy(alpha = 0.15f),
+                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                        )
+                        Text(accountTypeLabel(b.account.type) + " · ${shares[i]} %", style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }
         }
 
-        SectionCard(L("BUDGET", "BUDŽET") + " · ${period.toString().uppercase()}") {
+        SectionCard(L("BUDGET", "BUDŽET") + " · ${period.toString().uppercase()}", accent = Amber) {
             val budgeted = rows.filter { it.category.type == CategoryType.Expense && (it.planned != null || it.actual != 0L) }
             if (budgeted.isEmpty()) Text(L("No expense budget or expenses this month.", "Ovog mjeseca nema plana ni troškova."), style = MaterialTheme.typography.bodySmall)
             budgeted.forEach { r ->
@@ -102,8 +129,9 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
                         val p = (r.percentOfPlan ?: 0.0).toFloat()
                         LinearProgressIndicator(
                             progress = { p.coerceIn(0f, 1f) },
-                            color = if (p > 1f) ExpenseColor else IncomeColor,
-                            modifier = Modifier.fillMaxWidth().height(6.dp),
+                            color = if (p > 1f) ExpenseColor else if (p > 0.85f) Amber else IncomeColor,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                            modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)),
                         )
                         Text(
                             if (r.variance!! >= 0) L("Remaining ", "Preostalo ") + Fmt.money(r.variance!!) else L("Over by ", "Prekoračeno za ") + Fmt.money(-r.variance!!),
@@ -114,21 +142,7 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
             }
         }
 
-        SectionCard(L("EXPENSES BY CATEGORY", "TROŠKOVI PO KATEGORIJAMA")) {
-            val shares = Reports.expensesByCategory(ledger, period)
-            if (shares.isEmpty()) Text(L("No expenses this month.", "Nema troškova ovog mjeseca."), style = MaterialTheme.typography.bodySmall)
-            shares.forEach { c ->
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(c.category.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Box(Modifier.weight(1f).height(10.dp)) {
-                        Box(Modifier.fillMaxWidth(c.percent / 100f).fillMaxHeight().background(ExpenseColor.copy(alpha = 0.7f), RoundedCornerShape(4.dp)))
-                    }
-                    Text("${Fmt.money(c.amount)} · ${c.percent} %", style = MaterialTheme.typography.bodySmall)
-                }
-            }
-        }
-
-        SectionCard(L("12 MONTHS", "12 MJESECI")) {
+        SectionCard(L("12 MONTHS", "12 MJESECI"), accent = TransferColor) {
             TwelveMonthChart(ledger, period)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Legend(L("Income", "Prihodi"), IncomeColor); Legend(L("Expenses (net)", "Troškovi (neto)"), ExpenseColor)
@@ -138,11 +152,65 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
 }
 
 @Composable
-private fun Tile(label: String, value: Long, color: Color, modifier: Modifier, sub: String) {
-    SectionCard(null, modifier) {
-        Text(label, style = MaterialTheme.typography.labelMedium)
-        Text(Fmt.money(value), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
-        Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Tile(label: String, value: Long, color: Color, icon: ImageVector, modifier: Modifier, sub: String) {
+    Card(
+        modifier, shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = color.copy(alpha = 0.10f)),
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconBadge(icon, color, 30.dp)
+                Text(label, style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.SemiBold)
+            }
+            Text(Fmt.money(value), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
+            Text(sub, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/** Expenses by category as a pie, like the DASHBOARD chart of the workbook. Up to 7 slices, the rest as Other. */
+@Composable
+private fun ExpensePie(ledger: Ledger, period: YearMonth) {
+    val shares = Reports.expensesByCategory(ledger, period)
+    if (shares.isEmpty()) {
+        Text(L("No expenses this month.", "Nema troškova ovog mjeseca."), style = MaterialTheme.typography.bodySmall)
+        return
+    }
+    // Each category keeps its colour from month to month.
+    val order = Reports.sortedCategories(ledger).filter { it.type == CategoryType.Expense }.map { it.id }
+    fun colorOf(id: String) = ChartColors[order.indexOf(id).coerceAtLeast(0) % (ChartColors.size - 1)]
+    val top = shares.take(7)
+    val rest = shares.drop(7)
+    val slices = top.map { Triple(it.category.name, it.amount, colorOf(it.category.id)) } +
+        (if (rest.isEmpty()) emptyList() else listOf(Triple(L("Other", "Ostalo"), rest.sumOf { it.amount }, ChartColors.last())))
+    val pct = Reports.largestRemainder(slices.map { it.second })
+    val total = slices.sumOf { it.second }.toFloat()
+    val gap = MaterialTheme.colorScheme.surface
+
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(190.dp).padding(4.dp)) {
+            var start = -90f
+            slices.forEach { (_, amount, color) ->
+                val sweep = 360f * amount / total
+                drawArc(color, start, sweep, useCenter = true)
+                start += sweep
+            }
+            // thin separators between slices
+            start = -90f
+            if (slices.size > 1) slices.forEach { (_, amount, _) ->
+                drawArc(gap, start, 360f * amount / total, useCenter = true, style = Stroke(width = 3.dp.toPx()))
+                start += 360f * amount / total
+            }
+        }
+    }
+    slices.forEachIndexed { i, (name, amount, color) ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(12.dp).background(color, CircleShape))
+            Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(Fmt.money(amount), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            Text("${pct[i]} %", Modifier.width(44.dp), style = MaterialTheme.typography.bodySmall, color = color,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.End)
+        }
     }
 }
 
@@ -167,14 +235,14 @@ private fun TwelveMonthChart(ledger: Ledger, last: YearMonth) {
             val x = i * slot + slot * 0.12f
             val hi = size.height * (m.grossIncome / max)
             val he = size.height * (maxOf(m.netExpenses, 0L) / max)
-            drawRect(IncomeColor, Offset(x, size.height - hi), Size(bar, hi))
-            drawRect(ExpenseColor, Offset(x + bar, size.height - he), Size(bar, he))
+            drawRoundRect(IncomeColor, Offset(x, size.height - hi), Size(bar, hi), CornerRadius(3.dp.toPx()))
+            drawRoundRect(ExpenseColor, Offset(x + bar, size.height - he), Size(bar, he), CornerRadius(3.dp.toPx()))
         }
     }
     Row(Modifier.fillMaxWidth()) {
         months.forEach { m ->
             Text(Fmt.MONTHS[m.period.month - 1].take(1), Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                textAlign = TextAlign.Center)
         }
     }
 }

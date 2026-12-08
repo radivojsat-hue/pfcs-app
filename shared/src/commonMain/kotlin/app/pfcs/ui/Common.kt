@@ -7,6 +7,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.TrendingDown
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.AccountBalance
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CreditCard
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material.icons.filled.Savings
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -66,21 +81,61 @@ import kotlinx.datetime.toLocalDateTime
 
 // ---------------------------------------------------------------- colours
 
-private val Navy = Color(0xFF1F3A5F)
-val IncomeColor = Color(0xFF2E7D32)
-val ExpenseColor = Color(0xFFC62828)
-val RefundColor = Color(0xFF1565C0)
-val TransferColor = Color(0xFF6A1B9A)
+private val Navy = Color(0xFF22427A)
+val Teal = Color(0xFF14B8A6)
+val Coral = Color(0xFFFF7A59)
+val Amber = Color(0xFFF5B841)
+val IncomeColor = Color(0xFF16A34A)
+val ExpenseColor = Color(0xFFE5484D)
+val RefundColor = Color(0xFF2F80ED)
+val TransferColor = Color(0xFF8E5CF7)
 val UnsavedColor = Color(0xFFFFF59D)
 
+/** Colours for chart slices; the last one is for "Other". */
+val ChartColors = listOf(
+    Color(0xFF4F7CFF), Coral, Teal, Amber, TransferColor, Color(0xFFEC4899),
+    Color(0xFF22C55E), Color(0xFF0EA5E9), Color(0xFFB45309), Color(0xFF64748B),
+)
+
+/** Top of the dashboard: navy into blue into teal. */
+val HeroBrush = Brush.linearGradient(listOf(Navy, Color(0xFF2563EB), Teal))
+
 val LightColors = lightColorScheme(
-    primary = Navy, onPrimary = Color.White, primaryContainer = Color(0xFFD6E3F5), onPrimaryContainer = Navy,
-    secondary = Color(0xFF00796B), background = Color(0xFFF6F7FA), surface = Color.White,
+    primary = Navy, onPrimary = Color.White, primaryContainer = Color(0xFFD9E4FF), onPrimaryContainer = Navy,
+    secondary = Color(0xFF0F9D8F), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFCCF3EE), onSecondaryContainer = Color(0xFF00423B),
+    tertiary = Coral, background = Color(0xFFF3F5FB), surface = Color.White,
 )
 val DarkColors = darkColorScheme(
-    primary = Color(0xFF9EC2EE), onPrimary = Color(0xFF0B2240), primaryContainer = Color(0xFF2B4A72),
-    secondary = Color(0xFF4DB6AC),
+    primary = Color(0xFF9DB8FF), onPrimary = Color(0xFF0B1F4A), primaryContainer = Color(0xFF2B4A8A),
+    secondary = Color(0xFF5EEAD4), secondaryContainer = Color(0xFF0F5E57), onSecondaryContainer = Color(0xFFCCF3EE),
+    tertiary = Coral,
 )
+
+fun typeIcon(t: EntryType): ImageVector = when (t) {
+    EntryType.Income -> Icons.AutoMirrored.Filled.TrendingUp
+    EntryType.Expense -> Icons.AutoMirrored.Filled.TrendingDown
+    EntryType.Refund -> Icons.AutoMirrored.Filled.Undo
+    EntryType.Transfer -> Icons.Filled.SwapHoriz
+}
+
+/** Icon and colour of an account by its type. */
+fun accountLook(type: String): Pair<ImageVector, Color> = when (type) {
+    "Bank" -> Icons.Filled.AccountBalance to Color(0xFF4F7CFF)
+    "Cash" -> Icons.Filled.Payments to IncomeColor
+    "Savings" -> Icons.Filled.Savings to Amber
+    "Credit card" -> Icons.Filled.CreditCard to Coral
+    "Investment" -> Icons.AutoMirrored.Filled.ShowChart to TransferColor
+    else -> Icons.Filled.AccountBalanceWallet to Teal
+}
+
+/** A round, softly tinted badge with an icon. */
+@Composable
+fun IconBadge(icon: ImageVector, color: Color, size: Dp = 40.dp) {
+    Box(Modifier.size(size).background(color.copy(alpha = 0.15f), CircleShape), contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(size * 0.55f))
+    }
+}
 
 fun typeColor(t: EntryType) = when (t) {
     EntryType.Income -> IncomeColor
@@ -254,7 +309,7 @@ fun MonthSelector(period: YearMonth, onChange: (YearMonth) -> Unit, modifier: Mo
 }
 
 @Composable
-fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun SectionCard(title: String?, modifier: Modifier = Modifier, accent: Color = Teal, content: @Composable () -> Unit) {
     Card(
         modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -262,8 +317,10 @@ fun SectionCard(title: String?, modifier: Modifier = Modifier, content: @Composa
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (title != null) Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Bold)
+            if (title != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(width = 4.dp, height = 16.dp).background(accent, RoundedCornerShape(2.dp)))
+                Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+            }
             content()
         }
     }

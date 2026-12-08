@@ -116,6 +116,7 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    IconBadge(typeIcon(r.type), if (r.voided) MaterialTheme.colorScheme.outline else typeColor(r.type))
                     Column(Modifier.weight(1f)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                             Tag(r.type.label(), typeColor(r.type))
