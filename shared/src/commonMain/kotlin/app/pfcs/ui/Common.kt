@@ -52,6 +52,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.Clear
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -263,19 +267,30 @@ fun AmountField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, isError: Boolean = false) {
+fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, isError: Boolean = false, clearable: Boolean = false) {
     var picking by remember { mutableStateOf(false) }
-    val bad = value.isNotBlank() && Parse.date(value) == null
+    // Tapping anywhere on the field opens the calendar; the date is not typed by hand.
+    val taps = remember { MutableInteractionSource() }
+    LaunchedEffect(taps) {
+        taps.interactions.collect { if (it is PressInteraction.Release) picking = true }
+    }
     OutlinedTextField(
         value = value,
-        onValueChange = { onChange(it.filter { c -> c.isDigit() || c == '.' || c == '/' || c == '-' }) },
+        onValueChange = {},
+        readOnly = true,
         label = { Text(label) },
         placeholder = { Text(Fmt.datePattern) },
         singleLine = true,
-        isError = isError || bad,
-        supportingText = if (bad) ({ Text(L("Enter a date like ", "Unesi datum kao ") + Fmt.date(LocalDate(2026, 3, 15))) }) else null,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        trailingIcon = { IconButton(onClick = { picking = true }) { Icon(Icons.Filled.CalendarMonth, L("Choose date", "Izaberi datum")) } },
+        isError = isError,
+        interactionSource = taps,
+        trailingIcon = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (clearable && value.isNotBlank()) {
+                    IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, L("Clear", "Obriši")) }
+                }
+                IconButton(onClick = { picking = true }) { Icon(Icons.Filled.CalendarMonth, L("Choose date", "Izaberi datum")) }
+            }
+        },
         modifier = modifier.fillMaxWidth(),
     )
     if (picking) {

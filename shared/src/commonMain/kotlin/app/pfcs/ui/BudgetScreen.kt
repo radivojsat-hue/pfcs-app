@@ -5,10 +5,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -19,6 +22,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -55,6 +60,39 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
 
     ScreenColumn(modifier) {
         MonthSelector(period, { if (changes.isEmpty()) onPeriod(it) else runner.dialog = DialogState(L("Unsaved changes", "Nesačuvane izmjene"), L("Save budget or Discard changes first.", "Prvo sačuvaj budžet ili odbaci izmjene.")) })
+        // Typed but unsaved amounts count too, so the split updates while planning.
+        val alloc = Reports.allocation(rows) { r ->
+            val d = drafts[r.category.id]
+            if (d == null) r.planned else if (d.isBlank()) null else Parse.amount(d) ?: r.planned
+        }
+        SectionCard(L("INCOME ALLOCATION", "RASPODJELA PRIHODA"), accent = IncomeColor) {
+            @Composable
+            fun line(label: String, value: Long, color: Color) = Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                Text(Fmt.money(value), fontWeight = FontWeight.Bold, color = color)
+            }
+            line(if (alloc.incomeFromPlan) L("Planned income", "Planirani prihod") else L("Income received", "Ostvareni prihod"), alloc.income, IncomeColor)
+            line(L("Allocated to expenses", "Raspodijeljeno na troškove"), alloc.allocated, Amber)
+            line(if (alloc.remaining < 0) L("Over-allocated", "Raspodijeljeno više od prihoda") else L("Unallocated", "Neraspodijeljeno"),
+                if (alloc.remaining < 0) -alloc.remaining else alloc.remaining, if (alloc.remaining < 0) ExpenseColor else RefundColor)
+            val share = alloc.share
+            if (share != null) {
+                LinearProgressIndicator(
+                    progress = { share.toFloat().coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(10.dp).clip(RoundedCornerShape(5.dp)),
+                    color = if (share > 1) ExpenseColor else Amber,
+                    trackColor = RefundColor.copy(alpha = 0.18f),
+                )
+                Text(
+                    L("${(share * 100).roundToInt()} % of income allocated", "Raspodijeljeno ${(share * 100).roundToInt()} % prihoda") +
+                        if (!alloc.incomeFromPlan) L(" (no income planned, using income received)", " (prihod nije planiran, uzet je ostvareni)") else "",
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
+                )
+            } else {
+                Text(L("Plan your income to see how much of it the budget allocates.", "Planiraj prihod da vidiš koliko ga je raspodijeljeno budžetom."),
+                    style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
         SectionCard(null) {
             Row(Modifier.fillMaxWidth()) {
                 Stat(L("PLANNED EXPENSES", "PLANIRANI TROŠKOVI"), planned, Modifier.weight(1f))

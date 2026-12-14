@@ -94,6 +94,7 @@ class ScreenshotTest {
         shot(prefix + "2b-history-expense-dark", dark = true) { HistoryScreen(p, l, it, {}, initialType = EntryType.Expense) }
         shot(prefix + "3-entry-new") { EntryScreen(p, l, it, null, {}) }
         shot(prefix + "4-entry-edit-transfer") { EntryScreen(p, l, it, "TR-000001", {}) }
+        shot(prefix + "4b-entry-copy") { EntryScreen(p, l, it, null, {}, copyFrom = "TX-000002") }
         shot(prefix + "5-budget") { BudgetScreen(p, l, it, jan, {}) }
         shot(prefix + "6-setup") { SetupScreen(p, l, it, platform) }
         shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs)) }

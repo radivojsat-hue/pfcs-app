@@ -143,6 +143,19 @@ object Reports {
      * Budget rows for a month: active categories, plus inactive ones that still have a
      * budget or activity in that month. Income first, then Expense, by sort order.
      */
+    /**
+     * How much of the month's income the budget hands out. Income is the planned income, or the income
+     * received when no income is planned; allocated is the sum of planned expenses.
+     */
+    fun allocation(rows: List<BudgetRow>, plannedOf: (BudgetRow) -> Long? = { it.planned }): Allocation {
+        val inc = rows.filter { it.category.type == CategoryType.Income }
+        val plannedIncome = inc.mapNotNull(plannedOf)
+        val fromPlan = plannedIncome.isNotEmpty()
+        val income = if (fromPlan) plannedIncome.sum() else inc.sumOf { it.actual }
+        val allocated = rows.filter { it.category.type == CategoryType.Expense }.sumOf { plannedOf(it) ?: 0L }
+        return Allocation(income, allocated, fromPlan)
+    }
+
     fun budgetRows(ledger: Ledger, period: YearMonth): List<BudgetRow> =
         sortedCategories(ledger).mapNotNull { c ->
             val planned = planned(ledger, c.id, period)
@@ -185,4 +198,10 @@ object Reports {
         }
         return floors
     }
+}
+
+data class Allocation(val income: Long, val allocated: Long, val incomeFromPlan: Boolean) {
+    val remaining: Long get() = income - allocated
+    /** Share of income allocated, 0..1+ (above 1 = more planned than earned); null without income. */
+    val share: Double? get() = if (income > 0) allocated.toDouble() / income else null
 }

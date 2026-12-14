@@ -391,3 +391,20 @@ class LocalizeTest {
         kotlin.test.assertEquals("Groceries", back.categories.first { it.id == "CAT-EXP-004" }.name)
     }
 }
+
+class AllocationTest {
+    @Test
+    fun allocationUsesPlannedIncomeOrIncomeReceived() {
+        I18n.lang = Lang.English
+        val p = Pfcs(InMemoryStore(), { LocalDateTime(2026, 1, 1, 9, 0) })
+        val jan = YearMonth(2026, 1)
+        p.saveEntry(EntryInput(EntryType.Income, LocalDate(2026, 1, 2), 250000, "ACC-001", categoryId = "CAT-INC-001"))
+        p.saveBudget(jan, mapOf("CAT-EXP-004" to 40000L, "CAT-EXP-001" to 80000L))
+        var a = Reports.allocation(Reports.budgetRows(p.ledger.value, jan))
+        assertEquals(250000, a.income); assertEquals(false, a.incomeFromPlan)
+        assertEquals(120000, a.allocated); assertEquals(130000, a.remaining)
+        p.saveBudget(jan, mapOf("CAT-INC-001" to 300000L))
+        a = Reports.allocation(Reports.budgetRows(p.ledger.value, jan))
+        assertEquals(300000, a.income); assertEquals(true, a.incomeFromPlan); assertEquals(180000, a.remaining)
+    }
+}

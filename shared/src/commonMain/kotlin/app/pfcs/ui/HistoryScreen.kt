@@ -81,7 +81,7 @@ fun Show.label() = when (this) {
 }
 
 @Composable
-fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier, initialType: EntryType? = null) {
+fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier, initialType: EntryType? = null, onCopy: (String) -> Unit = {}) {
     var show by rememberSaveable { mutableStateOf(Show.Active) }
     var type by rememberSaveable { mutableStateOf(initialType) }
     var from by rememberSaveable { mutableStateOf("") }
@@ -117,8 +117,8 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DateField(L("From", "Od"), from, { from = it }, Modifier.weight(1f))
-                DateField(L("To", "Do"), to, { to = it }, Modifier.weight(1f))
+                DateField(L("From", "Od"), from, { from = it }, Modifier.weight(1f), clearable = true)
+                DateField(L("To", "Do"), to, { to = it }, Modifier.weight(1f), clearable = true)
             }
             Text(L("Showing ${rows.size} of ${all.size} record(s), newest first", "Prikazano ${rows.size} od ${all.size}, najnoviji prvi"), style = MaterialTheme.typography.labelMedium)
         }
@@ -168,6 +168,7 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
             },
             dismissButton = {
                 Row {
+                    if (sel.type != EntryType.Refund) TextButton(onClick = { selected = null; onCopy(sel.id) }) { Text(L("Copy", "Kopiraj")) }
                     if (!sel.voided) TextButton(onClick = { selected = null; runner.run({ pfcs.void(sel.id, it) }) }) { Text(L("Void", "Poništi")) }
                     TextButton(onClick = { selected = null }) { Text(L("Close", "Zatvori")) }
                 }

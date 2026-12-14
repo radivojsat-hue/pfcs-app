@@ -103,6 +103,8 @@ private enum class Page { Settings, Help;
     val title: String get() = if (this == Settings) L("Settings", "Postavke") else L("Help", "Pomoć")
 }
 
+private const val COPY = "copy:"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { InMemoryPrefs() }, appName: String = "PFCS") {
@@ -132,11 +134,11 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         val runner = rememberRunner(snackbar)
         var tab by rememberSaveable { mutableStateOf(Tab.Dashboard) }
         var period by remember { mutableStateOf(YearMonth.of(today())) }
-        // null = no form open; "" = new entry; an ID = editing that record
+        // null = no form open; "" = new entry; an ID = editing that record; "copy:ID" = new entry copied from that record
         var entry by rememberSaveable { mutableStateOf<String?>(null) }
         var page by rememberSaveable { mutableStateOf<Page?>(null) }
         val title = when {
-            entry != null -> if (entry!!.isEmpty()) L("New entry", "Novi unos") else L("Edit ", "Izmjena ") + entry
+            entry != null -> if (entry!!.isEmpty()) L("New entry", "Novi unos") else if (entry!!.startsWith(COPY)) L("Copy of ", "Kopija ") + entry!!.removePrefix(COPY) else L("Edit ", "Izmjena ") + entry
             page != null -> page!!.title
             tab == Tab.Dashboard -> appName
             else -> tab.label
@@ -186,11 +188,16 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
             // A new date or number format redraws every screen.
             key(prefs.dateStyle, prefs.numberStyle, lang) {
                 when {
-                    entry != null -> EntryScreen(pfcs, ledger, runner, editId = entry!!.ifEmpty { null }, onClose = { entry = null }, modifier = m, prefs = prefs)
+                    entry != null -> {
+                        val e = entry!!
+                        val copy = e.startsWith(COPY)
+                        EntryScreen(pfcs, ledger, runner, editId = if (copy) null else e.ifEmpty { null }, onClose = { entry = null },
+                            modifier = m, prefs = prefs, copyFrom = if (copy) e.removePrefix(COPY) else null)
+                    }
                     page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m)
                     page == Page.Help -> HelpScreen(m)
                     tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m)
-                    tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m)
+                    tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m, onCopy = { entry = COPY + it })
                     tab == Tab.Budget -> BudgetScreen(pfcs, ledger, runner, period, { period = it }, m)
                     tab == Tab.Setup -> SetupScreen(pfcs, ledger, runner, platform, m)
                 }

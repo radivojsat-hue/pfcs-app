@@ -39,13 +39,16 @@ import app.pfcs.core.Reports
 fun EntryScreen(
     pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: String?, onClose: () -> Unit, modifier: Modifier = Modifier,
     prefs: Prefs = Prefs(),
+    copyFrom: String? = null,
 ) {
-    val tx = ledger.transaction(editId)
-    val tr = ledger.transfer(editId)
+    // A copy starts from another record's values, dated today, and saves as a new record.
+    val src = editId ?: copyFrom
+    val tx = ledger.transaction(src)
+    val tr = ledger.transfer(src)
     val cur = ledger.settings.baseCurrency
 
     var type by rememberSaveable { mutableStateOf(tx?.let { EntryType.valueOf(it.type.name) } ?: if (tr != null) EntryType.Transfer else prefs.defaultEntryType) }
-    var date by rememberSaveable { mutableStateOf((tx?.date ?: tr?.date ?: today()).text()) }
+    var date by rememberSaveable { mutableStateOf((if (copyFrom != null) today() else tx?.date ?: tr?.date ?: today()).text()) }
     var amount by rememberSaveable { mutableStateOf((tx?.amount ?: tr?.amount)?.let { Fmt.amountInput(it) } ?: "") }
     var account by rememberSaveable {
         mutableStateOf(
