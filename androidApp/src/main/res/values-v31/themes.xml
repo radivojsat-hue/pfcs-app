@@ -1,0 +1,10 @@
+<resources>
+    <!-- Android 12+ start screen: the Sojka icon on white, followed by the in-app start screen with the full logo. -->
+    <style name="Theme.Pfcs" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#1F3A5F</item>
+        <item name="android:navigationBarColor">#F6F7FA</item>
+        <item name="android:windowBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+</resources>

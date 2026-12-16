@@ -107,7 +107,7 @@ private const val COPY = "copy:"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { InMemoryPrefs() }, appName: String = "Sojka") {
+fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { InMemoryPrefs() }, appName: String = "Sojka", showSplash: Boolean = true) {
     var prefs by remember { mutableStateOf(prefsStore.load().also { Fmt.apply(it) }) }
     fun setPrefs(p: Prefs) {
         prefsStore.save(p)
@@ -123,6 +123,11 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         ThemeMode.Dark -> true
     }
     MaterialTheme(colorScheme = if (dark) DarkColors else LightColors) {
+        var splash by rememberSaveable { mutableStateOf(showSplash) }
+        if (splash) {
+            SplashScreen { splash = false }
+            return@MaterialTheme
+        }
         var unlocked by rememberSaveable { mutableStateOf(!prefs.appLock) }
         if (!unlocked) {
             LockScreen(appName) { platform.authenticate { ok -> if (ok) unlocked = true } }
@@ -147,7 +152,10 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         Scaffold(
             topBar = {
                 TopAppBar(
-                    title = { Text(title) },
+                    title = {
+                        if (entry == null && page == null && tab == Tab.Dashboard) BrandTitle(appName, MaterialTheme.colorScheme.onPrimary)
+                        else Text(title)
+                    },
                     navigationIcon = {
                         if (entry != null || page != null) {
                             IconButton(onClick = { if (entry != null) entry = null else page = null }) {
@@ -214,7 +222,7 @@ private fun LockScreen(appName: String, unlock: () -> Unit) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Filled.Lock, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+            BrandIcon(96.dp)
             Text(L("$appName is locked", "$appName je zaključan"), style = MaterialTheme.typography.titleLarge)
             Button(onClick = unlock) { Text(L("Unlock", "Otključaj")) }
         }

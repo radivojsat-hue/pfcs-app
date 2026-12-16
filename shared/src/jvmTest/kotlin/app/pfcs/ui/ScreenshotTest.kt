@@ -47,6 +47,8 @@ class ScreenshotTest {
             }
         }.use { scene ->
             scene.render()
+            // A few frames, so fades and image loading finish.
+            listOf(200L, 400L, 600L, 800L).forEach { scene.render(it * 1_000_000L) }
             val img = scene.render(1_000_000_000L)
             File(out, "$name.png").writeBytes(img.encodeToData(EncodedImageFormat.PNG)!!.bytes)
         }
@@ -102,7 +104,8 @@ class ScreenshotTest {
         shot(prefix + "4b-entry-copy") { EntryScreen(p, l, it, null, {}, copyFrom = "TX-000002") }
         shot(prefix + "5-budget") { BudgetScreen(p, l, it, jan, {}) }
         shot(prefix + "6-setup") { SetupScreen(p, l, it, platform) }
-        shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs)) }
+        shot(prefix + "0-splash") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs)) }
+        shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs), showSplash = false) }
         shot(prefix + "8-settings") { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
         shot(prefix + "9-help") { HelpScreen() }
     }

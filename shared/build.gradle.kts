@@ -25,6 +25,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.materialIconsExtended)
+            implementation(compose.components.resources)
             implementation(compose.ui)
             implementation(libs.kotlinx.datetime)
             implementation(libs.kotlinx.serialization.json)
@@ -65,4 +66,9 @@ sqldelight {
             packageName.set("app.pfcs.db")
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "app.pfcs.resources"
+    generateResClass = always
 }

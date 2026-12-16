@@ -2,5 +2,6 @@
     <style name="Theme.Pfcs" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:statusBarColor">#1F3A5F</item>
         <item name="android:navigationBarColor">#F6F7FA</item>
+        <item name="android:windowBackground">#FFFFFF</item>
     </style>
 </resources>
