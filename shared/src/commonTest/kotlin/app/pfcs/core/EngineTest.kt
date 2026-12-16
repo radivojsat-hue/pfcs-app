@@ -386,6 +386,10 @@ class I18nTest {
         assertEquals("Текући рачун · Љубљана, Џеп, њега", I18n.local("Tekući račun · Ljubljana, Džep, njega", Lang.SrpskiCirilica))
         assertEquals("Износи у EUR, TX-000002, PIN", I18n.local("Iznosi u EUR, TX-000002, PIN", Lang.SrpskiCirilica))
         assertEquals("ПРИХОДИ", I18n.local("PRIHODI", Lang.SrpskiCirilica))
+        assertEquals("Mesec, pre, svetla", I18n.local("Mjesec, prije, svijetla", Lang.Srpski))
+        assertEquals("Месец", I18n.local("Mjesec", Lang.SrpskiCirilica))
+        assertEquals("Mjesec", I18n.local("Mjesec", Lang.Bosanski))
+        assertEquals("Realizirano", I18n.local("Realizovano", Lang.Hrvatski))
     }
 
     @Test fun croatianAndCyrillicStartingData() {

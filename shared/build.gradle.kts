@@ -35,6 +35,7 @@ kotlin {
             implementation(kotlin("test"))
         }
         androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
             implementation(libs.sqldelight.android)
             implementation(libs.kotlinx.coroutines.android)
         }

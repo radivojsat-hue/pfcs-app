@@ -80,6 +80,9 @@ interface Platform {
 
     /** Asks for fingerprint, face or the phone PIN; [onResult] gets true when it succeeded. */
     fun authenticate(onResult: (Boolean) -> Unit) = onResult(true)
+
+    /** Google Drive backup; null where it is not available. */
+    val cloud: CloudBackup? get() = null
 }
 
 fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
@@ -114,6 +117,8 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         Fmt.apply(p)
         prefs = p
     }
+    /** For steps that finish later (network): changes the latest saved prefs, not an old copy. */
+    fun updatePrefs(f: (Prefs) -> Prefs) = setPrefs(f(prefsStore.load()))
     val lang = I18n.resolve(prefs.language, platform.phoneLanguage)
     I18n.lang = lang
     LaunchedEffect(lang) { pfcs.localizeDefaults(lang) }
@@ -137,6 +142,24 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         val ledger by pfcs.ledger.collectAsState()
         val snackbar = remember { SnackbarHostState() }
         val runner = rememberRunner(snackbar)
+
+        // Google Drive: a backup a few seconds after the data changes.
+        val cloud = platform.cloud
+        LaunchedEffect(ledger, prefs.googleAccount, prefs.cloudAuto) {
+            if (cloud == null || prefs.googleAccount == null || !prefs.cloudAuto) return@LaunchedEffect
+            kotlinx.coroutines.delay(4000)
+            backupIfChanged(cloud, pfcs, prefsStore.load(), ::updatePrefs)
+        }
+
+        var intro by rememberSaveable { mutableStateOf(!prefs.introSeen) }
+        if (intro) {
+            IntroScreen(pfcs, runner, platform, ::updatePrefs) {
+                updatePrefs { it.copy(introSeen = true) }
+                intro = false
+            }
+            runner.Dialogs()
+            return@MaterialTheme
+        }
         var tab by rememberSaveable { mutableStateOf(Tab.Dashboard) }
         var period by remember { mutableStateOf(YearMonth.of(today())) }
         // null = no form open; "" = new entry; an ID = editing that record; "copy:ID" = new entry copied from that record
@@ -147,6 +170,15 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
             page != null -> page!!.title
             tab == Tab.Dashboard -> appName
             else -> tab.label
+        }
+
+        // Phone Back: close the form or page, then go to the Dashboard; on the Dashboard the app closes.
+        SystemBack(entry != null || page != null || tab != Tab.Dashboard) {
+            when {
+                entry != null -> entry = null
+                page != null -> page = null
+                else -> tab = Tab.Dashboard
+            }
         }
 
         Scaffold(
@@ -202,8 +234,8 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                         EntryScreen(pfcs, ledger, runner, editId = if (copy) null else e.ifEmpty { null }, onClose = { entry = null },
                             modifier = m, prefs = prefs, copyFrom = if (copy) e.removePrefix(COPY) else null)
                     }
-                    page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m)
-                    page == Page.Help -> HelpScreen(m)
+                    page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m, update = ::updatePrefs)
+                    page == Page.Help -> HelpScreen(m, onIntro = { page = null; intro = true })
                     tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m)
                     tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m, onCopy = { entry = COPY + it })
                     tab == Tab.Budget -> BudgetScreen(pfcs, ledger, runner, period, { period = it }, m)

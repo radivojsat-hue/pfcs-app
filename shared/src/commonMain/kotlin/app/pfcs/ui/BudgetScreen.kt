@@ -71,7 +71,7 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                 Text(Fmt.money(value), fontWeight = FontWeight.Bold, color = color)
             }
-            line(if (alloc.incomeFromPlan) L("Planned income", "Planirani prihod") else L("Income received", "Ostvareni prihod"), alloc.income, IncomeColor)
+            line(if (alloc.incomeFromPlan) L("Planned income", "Planirani prihod") else L("Income received", "Realizovani prihod"), alloc.income, IncomeColor)
             line(L("Allocated to expenses", "Raspodijeljeno na troškove"), alloc.allocated, Amber)
             line(if (alloc.remaining < 0) L("Over-allocated", "Raspodijeljeno više od prihoda") else L("Unallocated", "Neraspodijeljeno"),
                 if (alloc.remaining < 0) -alloc.remaining else alloc.remaining, if (alloc.remaining < 0) ExpenseColor else RefundColor)
@@ -85,7 +85,7 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
                 )
                 Text(
                     L("${(share * 100).roundToInt()} % of income allocated", "Raspodijeljeno ${(share * 100).roundToInt()} % prihoda") +
-                        if (!alloc.incomeFromPlan) L(" (no income planned, using income received)", " (prihod nije planiran, uzet je ostvareni)") else "",
+                        if (!alloc.incomeFromPlan) L(" (no income planned, using income received)", " (prihod nije planiran, uzet je realizovani)") else "",
                     style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp),
                 )
             } else {
@@ -96,7 +96,7 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
         SectionCard(null) {
             Row(Modifier.fillMaxWidth()) {
                 Stat(L("PLANNED EXPENSES", "PLANIRANI TROŠKOVI"), planned, Modifier.weight(1f))
-                Stat(L("ACTUAL", "STVARNO"), actual, Modifier.weight(1f))
+                Stat(L("ACTUAL", "REALIZOVANO"), actual, Modifier.weight(1f))
                 Stat(L("LEFT", "PREOSTALO"), planned - actual, Modifier.weight(1f), if (planned - actual < 0) ExpenseColor else IncomeColor)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,7 +151,7 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
                         Column(Modifier.weight(1f)) {
                             Text(r.category.name + if (!r.category.isActive) L(" (inactive)", " (neaktivan)") else "", fontWeight = FontWeight.SemiBold,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(L("Actual ", "Stvarno ") + Fmt.money(r.actual), style = MaterialTheme.typography.bodySmall)
+                            Text(L("Actual ", "Realizovano ") + Fmt.money(r.actual), style = MaterialTheme.typography.bodySmall)
                             Text(
                                 if (unsaved) L("Not saved", "Nije sačuvano") else r.status.label() + (r.variance?.let { " · ${Fmt.money(it)}" } ?: ""),
                                 style = MaterialTheme.typography.labelSmall,

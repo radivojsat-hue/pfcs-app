@@ -11,8 +11,8 @@ android {
         applicationId = "app.pfcs"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.7.2"
+        versionCode = 10
+        versionName = "0.8.0"
     }
     buildTypes {
         release {
@@ -31,6 +31,9 @@ dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.biometric)
+    implementation("com.google.android.gms:play-services-auth:21.3.0")
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.kotlinx.coroutines.android)
     implementation(libs.sqldelight.android)
     implementation(libs.kotlinx.datetime)
 }

@@ -50,6 +50,7 @@ fun SettingsScreen(
     onPrefs: (Prefs) -> Unit,
     onHelp: () -> Unit,
     modifier: Modifier = Modifier,
+    update: PrefsUpdate = { f -> onPrefs(f(prefs)) },
 ) {
     var currency by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.baseCurrency) }
     var feeCat by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.transferFeeCategoryId) }
@@ -122,11 +123,14 @@ fun SettingsScreen(
             }
         }
 
+        platform.cloud?.let { GoogleDriveCard(pfcs, runner, it, prefs, update) }
+
         SectionCard(L("DATA", "PODACI")) {
-            Text(L("All data is stored only on this phone. Save a backup to keep a copy or move to a new phone. " +
+            Text(L("Your data is stored on this phone. You can also save a backup file yourself, for example to send it to yourself by e-mail. " +
                 "Restoring replaces everything in the app.",
-                "Svi podaci su samo na ovom telefonu. Sačuvaj rezervnu kopiju da imaš primjerak ili da pređeš na novi telefon. " +
+                "Podaci se čuvaju na ovom telefonu. Rezervnu kopiju možeš sačuvati i kao fajl, npr. da je pošalješ sebi mejlom. " +
                 "Vraćanje kopije zamjenjuje sve u aplikaciji."), style = MaterialTheme.typography.bodySmall)
+            Text(L("Backup file", "Kopija u fajlu"), fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { platform.saveFile("Sojka-backup-${today()}.json", pfcs.exportBackup()) }, modifier = Modifier.weight(1f)) {
                     Text(L("Save backup", "Sačuvaj kopiju"))
@@ -151,7 +155,7 @@ fun SettingsScreen(
         SectionCard(L("ABOUT", "O APLIKACIJI")) {
             Text("Sojka · " + L("Personal finance", "Lične finansije"), fontWeight = FontWeight.SemiBold)
             Text(L("Version ", "Verzija ") + platform.appVersion, style = MaterialTheme.typography.bodySmall)
-            Text(L("Works offline. No account needed.", "Radi bez interneta. Nalog nije potreban."), style = MaterialTheme.typography.bodySmall)
+            Text(L("Works offline. A Google account is only needed for Drive backup.", "Radi bez interneta. Google nalog je potreban samo za kopiju na Driveu."), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onHelp) { Text(L("Open Help", "Otvori pomoć")) }
         }
     }

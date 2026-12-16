@@ -18,6 +18,7 @@ import kotlinx.datetime.LocalDateTime
 import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
 import kotlin.test.Test
+import androidx.compose.foundation.layout.padding
 
 /** Renders each screen with sample data to PNG files (build/screens), to check the layout without a phone. */
 class ScreenshotTest {
@@ -57,6 +58,13 @@ class ScreenshotTest {
     private val platform = object : Platform {
         override fun saveFile(fileName: String, text: String) {}
         override fun openFile(onText: (String) -> Unit) {}
+        override val cloud: CloudBackup = object : CloudBackup {
+            override suspend fun connect(): CloudResult<String> = CloudResult.Ok("tamara@example.com")
+            override suspend fun disconnect() {}
+            override suspend fun upload(json: String): CloudResult<String> = CloudResult.Ok("2026-12-16T14:20:00Z")
+            override suspend fun latest(): CloudResult<CloudFile?> = CloudResult.Ok(null)
+            override suspend fun download(file: CloudFile): CloudResult<String> = CloudResult.Failed("none")
+        }
     }
 
     @Test fun screens() = screens("", false)
@@ -105,8 +113,15 @@ class ScreenshotTest {
         shot(prefix + "5-budget") { BudgetScreen(p, l, it, jan, {}) }
         shot(prefix + "6-setup") { SetupScreen(p, l, it, platform) }
         shot(prefix + "0-splash") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs)) }
-        shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs), showSplash = false) }
+        shot(prefix + "0b-intro") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs), showSplash = false) }
+        shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs.copy(introSeen = true)), showSplash = false) }
         shot(prefix + "8-settings") { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
+        shot(prefix + "8b-settings-google") {
+            androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(androidx.compose.ui.unit.Dp(16f))) {
+                GoogleDriveCard(p, it, platform.cloud, prefs.copy(googleAccount = "tamara@example.com", lastCloudBackup = "2026-12-16T14:20:00Z")) {}
+                GoogleDriveCard(p, it, platform.cloud, prefs) {}
+            }
+        }
         shot(prefix + "9-help") { HelpScreen() }
     }
 }

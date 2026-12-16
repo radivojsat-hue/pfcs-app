@@ -37,10 +37,10 @@ object Help {
 
     val FEE: String
         get() = L(
-            "A fee the bank takes for the transfer. It leaves the From account together with the amount and counts once, " +
+            "A fee the bank takes for the transfer. It leaves the account you send from, together with the amount, and counts once, " +
                 "as an expense in the category for transfer fees (Settings > Money), unless you choose another category here.\n\n" +
                 "Leave it empty if there is no fee.",
-            "Provizija koju banka naplati za prenos. Skida se sa računa Sa zajedno sa iznosom i računa se jednom, " +
+            "Provizija koju banka naplati za prenos. Skida se sa računa sa kog šalješ novac, zajedno sa iznosom, i računa se jednom, " +
                 "kao trošak u kategoriji za provizije (Postavke > Novac), osim ako ovdje izabereš drugu kategoriju.\n\n" +
                 "Ostavi prazno ako provizije nema.",
         )
@@ -81,7 +81,7 @@ object Help {
                 "It is neither income nor expense.",
         ),
         Topic("Refunds", REFUND),
-        Topic("Transfers and fees", FEE + "\n\nFrom and To must be different accounts."),
+        Topic("Transfers and fees", FEE + "\n\nThe account you send from and the account you send to must be different."),
         Topic(
             "Editing, Void and Restore",
             "Tap a record in Transactions to see it.\n\n" +
@@ -107,10 +107,13 @@ object Help {
         ),
         Topic(
             "Your data and backups",
-            "All data stays on this phone. There is no login or server.\n\n" +
-                "Settings > Data > Save backup writes everything to a file; keep it somewhere safe, such as your e-mail or cloud drive. " +
-                "Restore backup replaces all data in the app with the file, for example on a new phone.\n\n" +
-                "Uninstalling the app deletes its data, so save a backup first.",
+            "Your data is stored on this phone. Sojka has no server of its own.\n\n" +
+                "Google Drive (Settings): connect your Google account and Sojka keeps a backup on your own Google Drive, in a hidden folder " +
+                "only this app can see. It saves a copy a few seconds after each change. On a new phone, connect the same account and " +
+                "Sojka offers to bring your data back.\n\n" +
+                "Backup file (Settings > Data): Save backup writes everything to a file; keep it somewhere safe, for example send it to yourself by e-mail. " +
+                "Restore backup replaces all data in the app with the file.\n\n" +
+                "Uninstalling the app deletes the data on the phone, so make a backup first.",
         ),
         Topic(
             "Questions",
@@ -141,7 +144,7 @@ object Help {
                 "Nije ni prihod ni trošak.",
         ),
         Topic("Povrati", REFUND),
-        Topic("Prenosi i provizije", FEE + "\n\nRačuni Sa i Na moraju biti različiti."),
+        Topic("Prenosi i provizije", FEE + "\n\nRačun sa kog šalješ i račun na koji šalješ moraju biti različiti."),
         Topic(
             "Izmjena, poništavanje i vraćanje",
             "Dodirni zapis u Transakcijama da ga vidiš.\n\n" +
@@ -167,10 +170,13 @@ object Help {
         ),
         Topic(
             "Tvoji podaci i rezervne kopije",
-            "Svi podaci ostaju na ovom telefonu. Nema prijave ni servera.\n\n" +
-                "Postavke > Podaci > Sačuvaj kopiju upisuje sve u fajl; čuvaj ga na sigurnom, npr. u e-mailu ili na cloud disku. " +
-                "Vrati kopiju zamjenjuje sve podatke u aplikaciji podacima iz fajla, npr. na novom telefonu.\n\n" +
-                "Deinstaliranjem aplikacije brišu se i podaci, zato prvo sačuvaj kopiju.",
+            "Podaci se čuvaju na ovom telefonu. Sojka nema svoj server.\n\n" +
+                "Google Drive (Postavke): poveži Google nalog i Sojka čuva rezervnu kopiju na tvom Google Driveu, u skrivenom folderu " +
+                "koji vidi samo ova aplikacija. Kopija se pravi nekoliko sekundi poslije svake izmjene. Na novom telefonu poveži isti nalog " +
+                "i Sojka će ponuditi da vrati podatke.\n\n" +
+                "Kopija u fajlu (Postavke > Podaci): Sačuvaj kopiju upisuje sve u fajl; čuvaj ga na sigurnom, npr. pošalji ga sebi mejlom. " +
+                "Vrati kopiju zamjenjuje sve podatke u aplikaciji podacima iz fajla.\n\n" +
+                "Deinstaliranjem aplikacije brišu se podaci sa telefona, zato prvo napravi kopiju.",
         ),
         Topic(
             "Česta pitanja",
@@ -184,10 +190,11 @@ object Help {
 }
 
 @Composable
-fun HelpScreen(modifier: Modifier = Modifier) {
+fun HelpScreen(modifier: Modifier = Modifier, onIntro: (() -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf(0) }
     ScreenColumn(modifier) {
         Text(L("How Sojka works", "Kako Sojka radi"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        if (onIntro != null) androidx.compose.material3.OutlinedButton(onClick = onIntro) { Text(L("Show the intro again", "Ponovo prikaži uvod")) }
         Help.TOPICS.forEachIndexed { i, t ->
             SectionCard(null, Modifier.animateContentSize()) {
                 Row(Modifier.fillMaxWidth().clickable { open = if (open == i) -1 else i }, verticalAlignment = Alignment.CenterVertically) {

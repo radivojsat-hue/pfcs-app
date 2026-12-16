@@ -161,6 +161,14 @@ class Runner(private val scope: CoroutineScope, private val snackbar: SnackbarHo
 
     fun run(action: (Set<Confirm>) -> Outcome, onDone: (Outcome.Done) -> Unit = {}) = step(action, emptySet(), onDone)
 
+    /** A Yes/No question; [onYes] runs after Yes. */
+    fun ask(title: String, message: String, onYes: () -> Unit) {
+        dialog = DialogState(title, message) { dialog = null; onYes() }
+    }
+
+    /** Runs slow work (network) outside the screen. */
+    fun launch(block: suspend () -> Unit) { scope.launch { block() } }
+
     private fun step(action: (Set<Confirm>) -> Outcome, confirmed: Set<Confirm>, onDone: (Outcome.Done) -> Unit) {
         when (val o = action(confirmed)) {
             is Outcome.Ask -> dialog = DialogState(o.title, o.message) {

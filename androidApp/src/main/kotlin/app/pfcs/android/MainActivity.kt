@@ -7,6 +7,7 @@ import android.os.LocaleList
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
+import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
@@ -26,6 +27,7 @@ import app.pfcs.core.Prefs
 import app.pfcs.core.PrefsStore
 import app.pfcs.data.SqlStore
 import app.pfcs.db.PfcsDatabase
+import app.pfcs.ui.CloudBackup
 import app.pfcs.ui.PfcsApp
 import app.pfcs.ui.Platform
 import kotlinx.datetime.Clock
@@ -42,8 +44,8 @@ class MainActivity : FragmentActivity(), Platform {
         pendingSave = null
         if (uri == null || text == null) return@registerForActivityResult
         runCatching { contentResolver.openOutputStream(uri, "wt")!!.use { it.write(text.toByteArray()) } }
-            .onSuccess { toast("Backup saved.") }
-            .onFailure { toast("Backup was NOT saved: ${it.message}") }
+            .onSuccess { toast(L("Backup saved.", "Kopija je sačuvana.")) }
+            .onFailure { toast(L("Backup was NOT saved: ", "Kopija NIJE sačuvana: ") + it.message) }
     }
 
     private val openDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -52,7 +54,22 @@ class MainActivity : FragmentActivity(), Platform {
         if (uri == null || callback == null) return@registerForActivityResult
         runCatching { contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() } }
             .onSuccess(callback)
-            .onFailure { toast("The file could not be read: ${it.message}") }
+            .onFailure { toast(L("The file could not be read: ", "Fajl nije mogao da se pročita: ") + it.message) }
+    }
+
+    private var consent: kotlinx.coroutines.CompletableDeferred<ActivityResult>? = null
+    private val consentLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        consent?.complete(r)
+        consent = null
+    }
+
+    override val cloud: CloudBackup by lazy {
+        GoogleDrive(this) { request ->
+            val d = kotlinx.coroutines.CompletableDeferred<ActivityResult>()
+            consent = d
+            consentLauncher.launch(request)
+            d.await()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

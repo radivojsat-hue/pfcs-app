@@ -57,14 +57,15 @@ object I18n {
 
     /** The base local text (Serbian Latin) in [lang]. */
     fun local(sr: String, lang: Lang = this.lang): String = when (lang) {
-        Lang.English, Lang.Srpski -> sr
+        Lang.English -> sr
         else -> {
             if (cache.size > 4000) cache.clear()
             cache.getOrPut(lang to sr) {
                 when (lang) {
                     Lang.Bosanski -> Words.replace(sr, Words.BOSNIAN)
                     Lang.Hrvatski -> Words.replace(sr, Words.CROATIAN)
-                    else -> Cyrillic.of(sr)
+                    Lang.Srpski -> Words.replace(sr, Words.EKAVIAN)
+                    else -> Cyrillic.of(Words.replace(sr, Words.EKAVIAN))
                 }
             }
         }
@@ -94,7 +95,35 @@ internal object Words {
         "opciono" to "opcionalno", "evro" to "euro",
     )
 
+    /** Serbian is written in ekavian; the base text is ijekavian. */
+    val EKAVIAN = mapOf(
+        "mjesec" to "mesec", "mjeseca" to "meseca", "mjesecu" to "mesecu", "mjeseci" to "meseci", "mjesece" to "mesece",
+        "mjesecima" to "mesecima", "mjesečni" to "mesečni", "mjesečno" to "mesečno",
+        "izmijeni" to "izmeni", "izmijenjena" to "izmenjena", "izmijenjeno" to "izmenjeno", "izmijenjen" to "izmenjen",
+        "izmjena" to "izmena", "izmjene" to "izmene", "izmjenu" to "izmenu",
+        "promijeni" to "promeni", "promijenim" to "promenim", "promijeniti" to "promeniti", "promijeniš" to "promeniš",
+        "mijenjaš" to "menjaš", "mijenja" to "menja", "mijenjati" to "menjati",
+        "zamijeniti" to "zameniti", "zamjenjuje" to "zamenjuje", "podrazumijevano" to "podrazumevano",
+        "raspodijeljeno" to "raspodeljeno", "neraspodijeljeno" to "neraspodeljeno", "raspodjela" to "raspodela",
+        "raspodjelu" to "raspodelu", "raspodijeli" to "raspodeli",
+        "prije" to "pre", "poslije" to "posle", "posljednja" to "poslednja", "posljednjih" to "poslednjih", "posljednji" to "poslednji",
+        "sljedeći" to "sledeći", "sljedeća" to "sledeća", "redoslijed" to "redosled", "ovdje" to "ovde", "gdje" to "gde",
+        "umjesto" to "umesto", "vrijeme" to "vreme", "vremena" to "vremena", "primjer" to "primer", "primjerak" to "primerak",
+        "provjeri" to "proveri", "provjeriš" to "proveriš", "provjeriti" to "proveriti", "podsjetnik" to "podsetnik",
+        "svijetla" to "svetla", "cijeli" to "ceo", "djeca" to "deca", "odjeća" to "odeća", "dijete" to "dete",
+        "lijevo" to "levo", "lijepo" to "lepo", "vidjeti" to "videti", "htjeti" to "hteti", "sjećaš" to "sećaš",
+        "zaboravi" to "zaboravi", "uvijek" to "uvek", "nikad" to "nikad", "mjesto" to "mesto", "mjestu" to "mestu",
+        "bijela" to "bela", "bijeloj" to "beloj", "vjerovatno" to "verovatno", "dio" to "deo", "dijela" to "dela",
+        "nedjelja" to "nedelja", "sjeti" to "seti", "rijeka" to "reka", "vrijedi" to "vredi", "vrijednost" to "vrednost",
+        "unijela" to "unela", "unio" to "uneo", "uzet" to "uzet", "dijeli" to "deli", "dijeljenje" to "deljenje",
+        "pripremljen" to "pripremljen", "sigurnije" to "sigurnije", "zasjeda" to "zaseda", "pjesma" to "pesma",
+        "hrastovi" to "hrastovi", "lijek" to "lek", "lijekovi" to "lekovi", "snijeg" to "sneg", "vjeverica" to "veverica",
+        "unaprijed" to "unapred", "izmijeniš" to "izmeniš", "zamijenim" to "zamenim", "bezbjedni" to "bezbedni",
+        "bezbjedno" to "bezbedno",
+    )
+
     val CROATIAN = mapOf(
+        "realizovano" to "realizirano", "realizovani" to "realizirani", "realizovana" to "realizirana",
         // months
         "januar" to "siječanj", "februar" to "veljača", "mart" to "ožujak", "april" to "travanj", "maj" to "svibanj",
         "jun" to "lipanj", "jul" to "srpanj", "avgust" to "kolovoz", "septembar" to "rujan", "oktobar" to "listopad",
@@ -121,7 +150,7 @@ internal object Words {
         "lična" to "osobna", "lični" to "osobni", "primalac" to "primatelj", "primaoca" to "primatelja", "primaocem" to "primateljem",
         "otkaži" to "odustani", "nazad" to "natrag", "šta" to "što", "ponovo" to "ponovno", "opciono" to "neobavezno",
         "dozvoljava" to "dopušta", "švajcarski" to "švicarski", "investicije" to "ulaganja", "hiljada" to "tisuća",
-        "sedmica" to "tjedan", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
+        "sedmica" to "tjedan", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "mejlom" to "e-poštom", "folderu" to "mapi", "folder" to "mapa", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
     )
 }
 

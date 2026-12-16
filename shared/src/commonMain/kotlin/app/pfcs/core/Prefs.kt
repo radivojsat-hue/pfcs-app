@@ -36,6 +36,15 @@ data class Prefs(
     /** Ask for fingerprint, face or the phone PIN when the app opens. */
     val appLock: Boolean = false,
     val language: AppLanguage = AppLanguage.System,
+    /** The intro pages were shown (or skipped). */
+    val introSeen: Boolean = false,
+    /** E-mail of the connected Google account; null = not connected. */
+    val googleAccount: String? = null,
+    /** Back up to Google Drive by itself after changes. */
+    val cloudAuto: Boolean = true,
+    /** Time of the last Google Drive backup (ISO 8601) and a fingerprint of the data it holds. */
+    val lastCloudBackup: String? = null,
+    val lastCloudHash: Int? = null,
 ) {
     fun encode(): String = json.encodeToString(serializer(), this)
 
