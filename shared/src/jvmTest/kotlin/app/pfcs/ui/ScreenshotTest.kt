@@ -26,9 +26,9 @@ class ScreenshotTest {
     private fun sample(sr: Boolean = false): Pfcs {
         val p = Pfcs(InMemoryStore(), { LocalDateTime(2026, 1, 1, 9, 0) })
         fun d(day: Int, m: Int = 1) = LocalDate(2026, m, day)
-        p.saveAccount(AccountInput(if (sr) "Tekući račun" else "Main Bank", "Bank", 250000, d(1), editId = "ACC-001"))
-        p.saveAccount(AccountInput(if (sr) "Štednja" else "Savings", "Savings", 500000, d(1), editId = "ACC-003"))
-        p.saveAccount(AccountInput(if (sr) "Gotovina" else "Cash", "Cash", 10000, d(1), editId = "ACC-002"))
+        p.saveAccount(AccountInput(if (sr) app.pfcs.core.I18n.local("Tekući račun") else "Main Bank", "Bank", 250000, d(1), editId = "ACC-001"))
+        p.saveAccount(AccountInput(if (sr) app.pfcs.core.I18n.local("Štednja") else "Savings", "Savings", 500000, d(1), editId = "ACC-003"))
+        p.saveAccount(AccountInput(if (sr) app.pfcs.core.I18n.local("Gotovina") else "Cash", "Cash", 10000, d(1), editId = "ACC-002"))
         p.saveEntry(EntryInput(EntryType.Income, d(2), 300000, "ACC-001", categoryId = "CAT-INC-001", payee = "Employer"))
         p.saveEntry(EntryInput(EntryType.Expense, d(6), 23500, "ACC-001", categoryId = "CAT-EXP-004", payee = "Market"))
         p.saveEntry(EntryInput(EntryType.Expense, d(7), 1500, "ACC-002", categoryId = "CAT-EXP-008", description = "Bus ticket"))
@@ -72,19 +72,24 @@ class ScreenshotTest {
         }
     }
 
-    @Test fun screensSerbian() {
+    @Test fun screensSerbian() = local("sr-", app.pfcs.core.Lang.Srpski)
+    @Test fun screensCroatian() = local("hr-", app.pfcs.core.Lang.Hrvatski)
+    @Test fun screensCyrillic() = local("cy-", app.pfcs.core.Lang.SrpskiCirilica)
+    @Test fun screensBosnian() = local("bs-", app.pfcs.core.Lang.Bosanski)
+
+    private fun local(prefix: String, lang: app.pfcs.core.Lang) {
         try {
-            screens("sr-", true)
+            screens(prefix, true, lang)
         } finally {
             app.pfcs.core.I18n.lang = app.pfcs.core.Lang.English
             app.pfcs.core.Fmt.apply(app.pfcs.core.Prefs())
         }
     }
 
-    private fun screens(prefix: String, sr: Boolean) {
-        val prefs = if (sr) app.pfcs.core.Prefs(language = app.pfcs.core.AppLanguage.Srpski, numberStyle = app.pfcs.core.NumberStyle.DotComma)
+    private fun screens(prefix: String, sr: Boolean, lang: app.pfcs.core.Lang = app.pfcs.core.Lang.English) {
+        val prefs = if (sr) app.pfcs.core.Prefs(language = app.pfcs.core.I18n.choiceFor(lang), numberStyle = app.pfcs.core.NumberStyle.DotComma)
         else app.pfcs.core.Prefs()
-        app.pfcs.core.I18n.lang = if (sr) app.pfcs.core.Lang.Srpski else app.pfcs.core.Lang.English
+        app.pfcs.core.I18n.lang = lang
         app.pfcs.core.Fmt.apply(prefs)
         val p = sample(sr)
         val l = p.ledger.value

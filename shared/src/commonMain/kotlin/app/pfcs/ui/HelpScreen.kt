@@ -60,7 +60,7 @@ object Help {
     data class Topic(val title: String, val text: String)
 
     val TOPICS: List<Topic>
-        get() = if (I18n.lang == Lang.Srpski) topicsSr() else topicsEn()
+        get() = if (I18n.lang.local) topicsSr().map { Topic(I18n.local(it.title), I18n.local(it.text)) } else topicsEn()
 
     private fun topicsEn() = listOf(
         Topic(
@@ -187,7 +187,7 @@ object Help {
 fun HelpScreen(modifier: Modifier = Modifier) {
     var open by rememberSaveable { mutableStateOf(0) }
     ScreenColumn(modifier) {
-        Text(L("How PFCS works", "Kako PFCS radi"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(L("How Sojka works", "Kako Sojka radi"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Help.TOPICS.forEachIndexed { i, t ->
             SectionCard(null, Modifier.animateContentSize()) {
                 Row(Modifier.fillMaxWidth().clickable { open = if (open == i) -1 else i }, verticalAlignment = Alignment.CenterVertically) {

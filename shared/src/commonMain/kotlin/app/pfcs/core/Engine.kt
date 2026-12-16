@@ -778,7 +778,7 @@ class Pfcs(
 
     fun importBackup(json: String): Outcome {
         val data = runCatching { Backup.decode(json) }.getOrElse {
-            return Outcome.Rejected(L("This file is not a PFCS backup.\nDetails: ", "Ovaj fajl nije PFCS rezervna kopija.\nDetalji: ") + it.message)
+            return Outcome.Rejected(L("This file is not a Sojka backup.\nDetails: ", "Ovaj fajl nije Sojka rezervna kopija.\nDetalji: ") + it.message)
         }
         val problems = Backup.validate(data)
         if (problems.isNotEmpty()) return Outcome.Rejected(L("The backup was not restored:\n", "Rezervna kopija nije vraćena:\n") + problems.joinToString("\n") { "- $it" })

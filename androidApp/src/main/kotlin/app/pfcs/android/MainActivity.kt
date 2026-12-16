@@ -18,6 +18,7 @@ import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import app.pfcs.core.AppLanguage
 import app.pfcs.core.Defaults
 import app.pfcs.core.I18n
+import app.pfcs.core.L
 import app.pfcs.core.Lang
 import app.pfcs.core.NumberStyle
 import app.pfcs.core.Pfcs
@@ -83,13 +84,13 @@ class MainActivity : FragmentActivity(), Platform {
         get() = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull() ?: "?"
 
     override val phoneLanguage: String
-        get() = resources.configuration.locales[0].language
+        get() = resources.configuration.locales[0].toLanguageTag()
 
     private fun systemAppLanguage(): AppLanguage {
         if (Build.VERSION.SDK_INT < 33) return AppLanguage.System
         val locales = getSystemService(LocaleManager::class.java).applicationLocales
         if (locales.isEmpty) return AppLanguage.System
-        return if (I18n.resolve(AppLanguage.System, locales[0].language) == Lang.Srpski) AppLanguage.Srpski else AppLanguage.English
+        return I18n.choiceFor(I18n.resolve(AppLanguage.System, locales[0].toLanguageTag()))
     }
 
     override fun setAppLanguage(choice: AppLanguage) {
@@ -98,6 +99,9 @@ class MainActivity : FragmentActivity(), Platform {
             AppLanguage.System -> LocaleList.getEmptyLocaleList()
             AppLanguage.English -> LocaleList.forLanguageTags("en")
             AppLanguage.Srpski -> LocaleList.forLanguageTags("sr-Latn")
+            AppLanguage.SrpskiCirilica -> LocaleList.forLanguageTags("sr")
+            AppLanguage.Bosanski -> LocaleList.forLanguageTags("bs")
+            AppLanguage.Hrvatski -> LocaleList.forLanguageTags("hr")
         }
         getSystemService(LocaleManager::class.java).applicationLocales = tags
     }
@@ -119,8 +123,8 @@ class MainActivity : FragmentActivity(), Platform {
         })
         prompt.authenticate(
             BiometricPrompt.PromptInfo.Builder()
-                .setTitle("Unlock PFCS")
-                .setSubtitle("Use your fingerprint, face or phone PIN")
+                .setTitle(L("Unlock Sojka", "Otključaj Sojku"))
+                .setSubtitle(L("Use your fingerprint, face or phone PIN", "Koristi otisak prsta, lice ili PIN telefona"))
                 .setAllowedAuthenticators(authenticators)
                 .build(),
         )
@@ -135,7 +139,7 @@ class SharedPrefsStore(context: Context, private val phoneLanguage: String) : Pr
 
     /** First start: a phone in Serbian, Bosnian or Croatian gets 1.234,56 amounts. */
     override fun load(): Prefs = sp.getString("prefs", null)?.let { Prefs.decode(it) }
-        ?: if (I18n.resolve(AppLanguage.System, phoneLanguage) == Lang.Srpski) Prefs(numberStyle = NumberStyle.DotComma) else Prefs()
+        ?: if (I18n.resolve(AppLanguage.System, phoneLanguage).local) Prefs(numberStyle = NumberStyle.DotComma) else Prefs()
     override fun save(p: Prefs) { sp.edit().putString("prefs", p.encode()).apply() }
 }
 

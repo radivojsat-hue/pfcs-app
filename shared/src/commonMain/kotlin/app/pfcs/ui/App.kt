@@ -73,7 +73,7 @@ interface Platform {
     val canLock: Boolean get() = false
 
     /** Language of the phone (or the Android 13+ per-app language), e.g. "sr", "bs", "en". */
-    val phoneLanguage: String get() = androidx.compose.ui.text.intl.Locale.current.language
+    val phoneLanguage: String get() = androidx.compose.ui.text.intl.Locale.current.toLanguageTag()
 
     /** Tells the phone about the language chosen in Settings (Android 13+ per-app language). */
     fun setAppLanguage(choice: AppLanguage) {}
@@ -107,7 +107,7 @@ private const val COPY = "copy:"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { InMemoryPrefs() }, appName: String = "PFCS") {
+fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { InMemoryPrefs() }, appName: String = "Sojka") {
     var prefs by remember { mutableStateOf(prefsStore.load().also { Fmt.apply(it) }) }
     fun setPrefs(p: Prefs) {
         prefsStore.save(p)

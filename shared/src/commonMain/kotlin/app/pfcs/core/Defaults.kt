@@ -18,7 +18,7 @@ object Defaults {
     )
 
     private val CURRENCY_SR = mapOf(
-        "EUR" to "Euro", "BAM" to "Konvertibilna marka", "RSD" to "Srpski dinar", "HRK" to "Hrvatska kuna",
+        "EUR" to "Evro", "BAM" to "Konvertibilna marka", "RSD" to "Srpski dinar", "HRK" to "Hrvatska kuna",
         "MKD" to "Makedonski denar", "CHF" to "Švajcarski franak", "GBP" to "Britanska funta", "USD" to "Američki dolar",
         "HUF" to "Mađarska forinta", "PLN" to "Poljski zlot", "CZK" to "Češka kruna", "SEK" to "Švedska kruna",
         "NOK" to "Norveška kruna", "DKK" to "Danska kruna", "RON" to "Rumunski lej", "BGN" to "Bugarski lev",
@@ -26,7 +26,7 @@ object Defaults {
     )
 
     fun currencyName(code: String): String =
-        (if (I18n.lang == Lang.Srpski) CURRENCY_SR[code] else null) ?: CURRENCIES.firstOrNull { it.first == code }?.second ?: code
+        (if (I18n.lang.local) CURRENCY_SR[code]?.let { I18n.local(it) } else null) ?: CURRENCIES.firstOrNull { it.first == code }?.second ?: code
 
     private val INCOME_SR = listOf(
         "Plata" to "Posao", "Bonus" to "Posao", "Dodatni prihod" to "Posao",
@@ -75,15 +75,16 @@ object Defaults {
      * name (in either language) are renamed, so names the person typed are never touched.
      */
     fun localize(l: Ledger, lang: Lang): Ledger {
-        val sr = lang == Lang.Srpski
-        fun pick(en: String, srName: String) = if (sr) srName else en
+        fun pick(en: String, srName: String) = if (lang.local) I18n.local(srName, lang) else en
+        // A starting name in any of the app's languages.
+        fun known(name: String, en: String, srName: String) = name == en || Lang.entries.any { it.local && I18n.local(srName, it) == name }
         val accounts = l.accounts.map { a ->
             val i = idx(a.id, "ACC-") ?: return@map a
             val en = ACCOUNTS.getOrNull(i) ?: return@map a
             val s = ACCOUNTS_SR[i]
             val want = pick(en, s)
             val taken = l.accounts.any { it.id != a.id && it.name.equals(want, ignoreCase = true) }
-            if ((a.name == en || a.name == s) && !taken) a.copy(name = want) else a
+            if (known(a.name, en, s) && !taken) a.copy(name = want) else a
         }
         val categories = l.categories.map { c ->
             val (enList, srList, prefix) = if (c.type == CategoryType.Income) Triple(INCOME, INCOME_SR, "CAT-INC-")
@@ -94,8 +95,8 @@ object Defaults {
             var out = c
             val want = pick(en, s)
             val taken = l.categories.any { it.id != c.id && it.type == c.type && it.name.equals(want, ignoreCase = true) }
-            if ((c.name == en || c.name == s) && !taken) out = out.copy(name = want)
-            if (c.group == enGroup || c.group == srGroup) out = out.copy(group = pick(enGroup, srGroup))
+            if (known(c.name, en, s) && !taken) out = out.copy(name = want)
+            if (known(c.group, enGroup, srGroup)) out = out.copy(group = pick(enGroup, srGroup))
             out
         }
         return l.copy(accounts = accounts, categories = categories)
@@ -103,16 +104,16 @@ object Defaults {
 
     /** Accounts open on the first day of the current month, so entries can start right away. */
     fun ledger(now: LocalDateTime, currency: String = "EUR"): Ledger {
-        val sr = I18n.lang == Lang.Srpski
+        val sr = I18n.lang.local
         val opening = LocalDate(now.year, now.monthNumber, 1)
         val accounts = (if (sr) listOf("Tekući račun" to "Bank", "Gotovina" to "Cash", "Štednja" to "Savings")
             else listOf("Main Bank" to "Bank", "Cash" to "Cash", "Savings" to "Savings")).mapIndexed { i, (n, t) ->
-            Account("ACC-" + (i + 1).toString().padStart(3, '0'), n, t, 0, opening, createdAt = now, updatedAt = now)
+            Account("ACC-" + (i + 1).toString().padStart(3, '0'), I18n.local(n), t, 0, opening, createdAt = now, updatedAt = now)
         }
         val cats = (if (sr) INCOME_SR else INCOME).mapIndexed { i, (n, g) ->
-            Category("CAT-INC-" + (i + 1).toString().padStart(3, '0'), n, CategoryType.Income, g, i + 1, true, now)
+            Category("CAT-INC-" + (i + 1).toString().padStart(3, '0'), I18n.local(n), CategoryType.Income, I18n.local(g), i + 1, true, now)
         } + (if (sr) EXPENSE_SR else EXPENSE).mapIndexed { i, (n, g) ->
-            Category("CAT-EXP-" + (i + 1).toString().padStart(3, '0'), n, CategoryType.Expense, g, i + 1, true, now)
+            Category("CAT-EXP-" + (i + 1).toString().padStart(3, '0'), I18n.local(n), CategoryType.Expense, I18n.local(g), i + 1, true, now)
         }
         return Ledger(accounts = accounts, categories = cats, settings = Settings(currency, "CAT-EXP-019"))
     }

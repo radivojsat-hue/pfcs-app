@@ -128,7 +128,7 @@ fun SettingsScreen(
                 "Svi podaci su samo na ovom telefonu. Sačuvaj rezervnu kopiju da imaš primjerak ili da pređeš na novi telefon. " +
                 "Vraćanje kopije zamjenjuje sve u aplikaciji."), style = MaterialTheme.typography.bodySmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { platform.saveFile("PFCS-backup-${today()}.json", pfcs.exportBackup()) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = { platform.saveFile("Sojka-backup-${today()}.json", pfcs.exportBackup()) }, modifier = Modifier.weight(1f)) {
                     Text(L("Save backup", "Sačuvaj kopiju"))
                 }
                 OutlinedButton(onClick = {
@@ -149,7 +149,7 @@ fun SettingsScreen(
         }
 
         SectionCard(L("ABOUT", "O APLIKACIJI")) {
-            Text("PFCS · Personal Finance Control System", fontWeight = FontWeight.SemiBold)
+            Text("Sojka · " + L("Personal finance", "Lične finansije"), fontWeight = FontWeight.SemiBold)
             Text(L("Version ", "Verzija ") + platform.appVersion, style = MaterialTheme.typography.bodySmall)
             Text(L("Works offline. No account needed.", "Radi bez interneta. Nalog nije potreban."), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onHelp) { Text(L("Open Help", "Otvori pomoć")) }

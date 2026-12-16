@@ -2,29 +2,162 @@ package app.pfcs.core
 
 import kotlinx.serialization.Serializable
 
-/** Languages of the app. English is the fallback for every phone language that is not listed. */
-enum class Lang { English, Srpski }
+/**
+ * Languages of the app. English is the fallback for every phone language that is not listed.
+ * The local languages share one base text (Serbian, ijekavian, Latin script); Bosnian and Croatian
+ * change the words that differ, and Serbian Cyrillic is the Latin text transliterated.
+ */
+enum class Lang {
+    English, Srpski, SrpskiCirilica, Bosanski, Hrvatski;
+
+    /** Any of the local languages (not English). */
+    val local: Boolean get() = this != English
+}
 
 /** Language choice in Settings. System follows the phone (or the Android 13+ per-app language). */
 @Serializable
-enum class AppLanguage { System, English, Srpski }
+enum class AppLanguage { System, English, Bosanski, Hrvatski, Srpski, SrpskiCirilica }
 
 object I18n {
     /** Set from the preferences at start and whenever the choice changes. */
     var lang: Lang = Lang.English
 
-    /** Phone languages that get the Serbian translation (Serbian, Bosnian, Croatian, Montenegrin, Serbo-Croatian). */
-    private val SERBIAN = setOf("sr", "bs", "hr", "me", "cnr", "sh")
-
+    /**
+     * [phoneLanguage] is a language tag such as "bs", "hr-HR", "sr-Latn-RS" or "sr-RS".
+     * A Serbian phone without the Latin script gets Cyrillic, as Android shows it.
+     */
     fun resolve(choice: AppLanguage, phoneLanguage: String): Lang = when (choice) {
         AppLanguage.English -> Lang.English
         AppLanguage.Srpski -> Lang.Srpski
-        AppLanguage.System -> if (phoneLanguage.lowercase().substringBefore('-').substringBefore('_') in SERBIAN) Lang.Srpski else Lang.English
+        AppLanguage.SrpskiCirilica -> Lang.SrpskiCirilica
+        AppLanguage.Bosanski -> Lang.Bosanski
+        AppLanguage.Hrvatski -> Lang.Hrvatski
+        AppLanguage.System -> {
+            val parts = phoneLanguage.lowercase().replace('_', '-').split('-', '#').filter { it.isNotEmpty() }
+            when (parts.firstOrNull()) {
+                "bs" -> Lang.Bosanski
+                "hr" -> Lang.Hrvatski
+                "sr" -> if ("latn" in parts) Lang.Srpski else Lang.SrpskiCirilica
+                "me", "cnr", "sh" -> Lang.Srpski
+                else -> Lang.English
+            }
+        }
+    }
+
+    /** The choice in Settings that matches a resolved language. */
+    fun choiceFor(lang: Lang): AppLanguage = when (lang) {
+        Lang.English -> AppLanguage.English
+        Lang.Srpski -> AppLanguage.Srpski
+        Lang.SrpskiCirilica -> AppLanguage.SrpskiCirilica
+        Lang.Bosanski -> AppLanguage.Bosanski
+        Lang.Hrvatski -> AppLanguage.Hrvatski
+    }
+
+    private val cache = HashMap<Pair<Lang, String>, String>()
+
+    /** The base local text (Serbian Latin) in [lang]. */
+    fun local(sr: String, lang: Lang = this.lang): String = when (lang) {
+        Lang.English, Lang.Srpski -> sr
+        else -> {
+            if (cache.size > 4000) cache.clear()
+            cache.getOrPut(lang to sr) {
+                when (lang) {
+                    Lang.Bosanski -> Words.replace(sr, Words.BOSNIAN)
+                    Lang.Hrvatski -> Words.replace(sr, Words.CROATIAN)
+                    else -> Cyrillic.of(sr)
+                }
+            }
+        }
     }
 }
 
-/** The text for the current language: English or Serbian (ijekavian, Latin script). */
-fun L(en: String, sr: String): String = if (I18n.lang == Lang.Srpski) sr else en
+/** The text for the current language: English, or the local base text (Serbian ijekavian, Latin script). */
+fun L(en: String, sr: String): String = if (I18n.lang.local) I18n.local(sr) else en
+
+/** Word swaps from the Serbian base text; capitals are kept as written. */
+internal object Words {
+    private val WORD = Regex("[\\p{L}]+")
+
+    fun replace(text: String, dict: Map<String, String>): String = WORD.replace(text) { m ->
+        val w = m.value
+        val to = dict[w.lowercase()] ?: return@replace w
+        when {
+            w.length > 1 && w == w.uppercase() -> to.uppercase()
+            w[0].isUpperCase() -> to.replaceFirstChar { it.uppercase() }
+            else -> to
+        }
+    }
+
+    val BOSNIAN = mapOf(
+        "istorija" to "historija", "istorije" to "historije", "istoriji" to "historiji", "istoriju" to "historiju",
+        "švajcarski" to "švicarski", "jun" to "juni", "jul" to "juli", "avgust" to "august",
+        "opciono" to "opcionalno", "evro" to "euro",
+    )
+
+    val CROATIAN = mapOf(
+        // months
+        "januar" to "siječanj", "februar" to "veljača", "mart" to "ožujak", "april" to "travanj", "maj" to "svibanj",
+        "jun" to "lipanj", "jul" to "srpanj", "avgust" to "kolovoz", "septembar" to "rujan", "oktobar" to "listopad",
+        "novembar" to "studeni", "decembar" to "prosinac",
+        // budget
+        "budžet" to "proračun", "budžeta" to "proračuna", "budžetu" to "proračunu", "budžete" to "proračune",
+        "budžeti" to "proračuni", "budžetom" to "proračunom",
+        // transfer
+        "prenos" to "prijenos", "prenosa" to "prijenosa", "prenosu" to "prijenosu", "prenose" to "prijenose",
+        "prenosi" to "prijenosi", "prenosom" to "prijenosom", "prevoz" to "prijevoz",
+        // fee
+        "provizija" to "naknada", "provizije" to "naknade", "proviziju" to "naknadu", "provizijom" to "naknadom",
+        "proviziji" to "naknadi",
+        // save
+        "sačuvaj" to "spremi", "sačuvan" to "spremljen", "sačuvana" to "spremljena", "sačuvane" to "spremljene",
+        "sačuvani" to "spremljeni", "sačuvanih" to "spremljenih", "sačuvano" to "spremljeno", "sačuvati" to "spremiti",
+        "sačuvaš" to "spremiš", "nesačuvane" to "nespremljene", "nesačuvanih" to "nespremljenih", "nesačuvano" to "nespremljeno",
+        "čuva" to "sprema", "čuvaj" to "spremaj", "čuvanje" to "spremanje", "čuvaju" to "spremaju",
+        // other words
+        "istorija" to "povijest", "istorije" to "povijesti", "istoriji" to "povijesti", "istoriju" to "povijest",
+        "fajl" to "datoteka", "fajla" to "datoteke", "fajlu" to "datoteci", "fajlove" to "datoteke",
+        "ekran" to "zaslon", "ekrana" to "zaslona", "ekranu" to "zaslonu",
+        "sistem" to "sustav", "plata" to "plaća", "porodica" to "obitelj", "finansije" to "financije",
+        "lična" to "osobna", "lični" to "osobni", "primalac" to "primatelj", "primaoca" to "primatelja", "primaocem" to "primateljem",
+        "otkaži" to "odustani", "nazad" to "natrag", "šta" to "što", "ponovo" to "ponovno", "opciono" to "neobavezno",
+        "dozvoljava" to "dopušta", "švajcarski" to "švicarski", "investicije" to "ulaganja", "hiljada" to "tisuća",
+        "sedmica" to "tjedan", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
+    )
+}
+
+/** Serbian Latin to Serbian Cyrillic. Codes, IDs and foreign words (with q, w, x or y) stay in Latin. */
+internal object Cyrillic {
+    private val TOKEN = Regex("[\\p{L}\\p{N}_-]+")
+    private val KEEP = setOf("PFCS", "PIN", "JSON", "OK", "EUR", "BAM", "RSD", "HRK", "MKD", "CHF", "GBP", "USD", "HUF", "PLN",
+        "CZK", "SEK", "NOK", "DKK", "RON", "BGN", "TRY", "CAD", "AUD", "JPY", "Google", "Android", "Drive", "Excel", "Play")
+    private val ONE = mapOf(
+        'a' to "а", 'b' to "б", 'c' to "ц", 'č' to "ч", 'ć' to "ћ", 'd' to "д", 'đ' to "ђ", 'e' to "е", 'f' to "ф",
+        'g' to "г", 'h' to "х", 'i' to "и", 'j' to "ј", 'k' to "к", 'l' to "л", 'm' to "м", 'n' to "н", 'o' to "о",
+        'p' to "п", 'r' to "р", 's' to "с", 'š' to "ш", 't' to "т", 'u' to "у", 'v' to "в", 'z' to "з", 'ž' to "ж",
+    )
+
+    fun of(text: String): String = TOKEN.replace(text) { m -> word(m.value) }
+
+    private fun word(w: String): String {
+        if (w in KEEP || w.any { it.isDigit() || it.lowercaseChar() in "qwxy" }) return w
+        val out = StringBuilder()
+        var i = 0
+        while (i < w.length) {
+            val c = w[i]
+            val next = w.getOrNull(i + 1)?.lowercaseChar()
+            val pair = when {
+                c.lowercaseChar() == 'l' && next == 'j' -> "љ"
+                c.lowercaseChar() == 'n' && next == 'j' -> "њ"
+                c.lowercaseChar() == 'd' && next == 'ž' -> "џ"
+                else -> null
+            }
+            val cyr = pair ?: ONE[c.lowercaseChar()]
+            if (cyr == null) out.append(c) else out.append(if (c.isUpperCase()) cyr.uppercase() else cyr)
+            i += if (pair != null) 2 else 1
+        }
+        return out.toString()
+    }
+}
 
 fun EntryType.label() = when (this) {
     EntryType.Income -> L("Income", "Prihod")
@@ -57,7 +190,10 @@ fun ThemeMode.label() = when (this) {
 fun AppLanguage.label() = when (this) {
     AppLanguage.System -> L("Phone language", "Jezik telefona")
     AppLanguage.English -> "English"
-    AppLanguage.Srpski -> "Srpski"
+    AppLanguage.Bosanski -> "Bosanski"
+    AppLanguage.Hrvatski -> "Hrvatski"
+    AppLanguage.Srpski -> "Srpski (latinica)"
+    AppLanguage.SrpskiCirilica -> "Српски (ћирилица)"
 }
 
 /** Account types stored as text; the English value is stored, the label is shown. */

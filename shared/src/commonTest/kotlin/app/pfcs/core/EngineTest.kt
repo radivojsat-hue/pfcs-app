@@ -351,9 +351,13 @@ class PrefsTest {
 
 class I18nTest {
     @Test fun phoneLanguageDecides() {
-        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "bs"))
-        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "hr"))
+        assertEquals(Lang.Bosanski, I18n.resolve(AppLanguage.System, "bs-BA"))
+        assertEquals(Lang.Hrvatski, I18n.resolve(AppLanguage.System, "hr"))
         assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "sr-Latn"))
+        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "sr-Latn-RS"))
+        assertEquals(Lang.SrpskiCirilica, I18n.resolve(AppLanguage.System, "sr-RS"))
+        assertEquals(Lang.SrpskiCirilica, I18n.resolve(AppLanguage.System, "sr-Cyrl-BA"))
+        assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.System, "me"))
         assertEquals(Lang.English, I18n.resolve(AppLanguage.System, "de"))
         assertEquals(Lang.English, I18n.resolve(AppLanguage.English, "sr"))
         assertEquals(Lang.Srpski, I18n.resolve(AppLanguage.Srpski, "en"))
@@ -368,6 +372,35 @@ class I18nTest {
             assertEquals("Provizije za prenos", l.category(l.settings.transferFeeCategoryId)?.name)
             assertEquals(25, l.categories.size)
             assertEquals("Januar 2026", YearMonth(2026, 1).toString())
+        } finally {
+            I18n.lang = Lang.English
+        }
+    }
+
+    @Test fun variantsOfTheBaseText() {
+        assertEquals("Sačuvaj budžet", I18n.local("Sačuvaj budžet", Lang.Bosanski))
+        assertEquals("Historija", I18n.local("Istorija", Lang.Bosanski))
+        assertEquals("Spremi proračun", I18n.local("Sačuvaj budžet", Lang.Hrvatski))
+        assertEquals("PRIJENOS", I18n.local("PRENOS", Lang.Hrvatski))
+        assertEquals("Siječanj 2026", I18n.local("Januar 2026", Lang.Hrvatski))
+        assertEquals("Текући рачун · Љубљана, Џеп, њега", I18n.local("Tekući račun · Ljubljana, Džep, njega", Lang.SrpskiCirilica))
+        assertEquals("Износи у EUR, TX-000002, PIN", I18n.local("Iznosi u EUR, TX-000002, PIN", Lang.SrpskiCirilica))
+        assertEquals("ПРИХОДИ", I18n.local("PRIHODI", Lang.SrpskiCirilica))
+    }
+
+    @Test fun croatianAndCyrillicStartingData() {
+        try {
+            I18n.lang = Lang.Hrvatski
+            var l = Defaults.ledger(LocalDateTime(2026, 1, 1, 9, 0))
+            assertEquals("Naknade za prijenos", l.category(l.settings.transferFeeCategoryId)?.name)
+            assertEquals("Plaća", l.category("CAT-INC-001")?.name)
+            assertEquals("Financije", l.category("CAT-INC-004")?.group)
+            I18n.lang = Lang.SrpskiCirilica
+            l = Defaults.localize(l, Lang.SrpskiCirilica)
+            assertEquals("Плата", l.category("CAT-INC-001")?.name)
+            assertEquals("Текући рачун", l.accounts[0].name)
+            l = Defaults.localize(l, Lang.English)
+            assertEquals("Salary", l.category("CAT-INC-001")?.name)
         } finally {
             I18n.lang = Lang.English
         }

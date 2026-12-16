@@ -22,7 +22,7 @@ object Fmt {
         "Januar", "Februar", "Mart", "April", "Maj", "Jun",
         "Jul", "Avgust", "Septembar", "Oktobar", "Novembar", "Decembar",
     )
-    val MONTHS: List<String> get() = if (I18n.lang == Lang.Srpski) MONTHS_SR else MONTHS_EN
+    val MONTHS: List<String> get() = if (I18n.lang.local) MONTHS_SR.map { I18n.local(it) } else MONTHS_EN
 
     fun money(cents: Long): String {
         val negative = cents < 0
