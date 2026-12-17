@@ -206,7 +206,14 @@ internal object Cyrillic {
 
     private fun word(w: String): String {
         val lower = w.lowercase()
-        if (w.uppercase() in KEEP && (w == w.uppercase() || w.length <= 2) || BRANDS.any { lower.startsWith(it) } ||
+        // A case ending on a Latin name goes after a hyphen, in Cyrillic: Driveu -> Drive-у.
+        BRANDS.firstOrNull { lower.startsWith(it) }?.let { brand ->
+            val stem = w.substring(0, brand.length)
+            val ending = w.substring(brand.length).trimStart('-')
+            return if (ending.isEmpty() || ending.any { it.isUpperCase() } && ending == ending.uppercase() && ending.length > 2) w
+                else "$stem-" + word(ending)
+        }
+        if (w.uppercase() in KEEP && (w == w.uppercase() || w.length <= 2) ||
             w.any { it.isDigit() || it.lowercaseChar() in "qwxy" }) return w
         val out = StringBuilder()
         var i = 0

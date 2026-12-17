@@ -13,6 +13,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.InputChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
@@ -40,6 +43,7 @@ import app.pfcs.core.Ledger
 import app.pfcs.core.Parse
 import app.pfcs.core.Pfcs
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlinx.datetime.LocalDateTime
 
 /** One line of the history: a transaction or a transfer. */
@@ -53,6 +57,8 @@ data class HistoryRow(
     val sign: Int,
     val voided: Boolean,
     val createdAt: LocalDateTime,
+    /** Categories the record counts in: its own, or the fee category of a transfer with a fee. */
+    val categoryIds: Set<String> = emptySet(),
 )
 
 fun historyRows(l: Ledger): List<HistoryRow> {
@@ -62,15 +68,19 @@ fun historyRows(l: Ledger): List<HistoryRow> {
         val cat = l.category(t.categoryId)?.name ?: t.categoryId
         val detail = listOf(acc(t.accountId), t.payee, t.description, t.relatedId?.let { L("refund of ", "povrat za ") + it } ?: "")
             .filter { it.isNotBlank() }.joinToString(" · ")
-        HistoryRow(t.id, t.date, type, cat, detail, t.amount, if (type == EntryType.Expense) -1 else 1, t.isVoided, t.createdAt)
+        HistoryRow(t.id, t.date, type, cat, detail, t.amount, if (type == EntryType.Expense) -1 else 1, t.isVoided, t.createdAt, setOf(t.categoryId))
     }
     val tr = l.transfers.map { t ->
         val detail = listOf(if (t.fee > 0) L("fee ", "provizija ") + Fmt.money(t.fee) else "", t.payee, t.description)
             .filter { it.isNotBlank() }.joinToString(" · ")
-        HistoryRow(t.id, t.date, EntryType.Transfer, "${acc(t.fromAccountId)} → ${acc(t.toAccountId)}", detail, t.amount, 0, t.isVoided, t.createdAt)
+        HistoryRow(t.id, t.date, EntryType.Transfer, "${acc(t.fromAccountId)} → ${acc(t.toAccountId)}", detail, t.amount, 0, t.isVoided, t.createdAt,
+            if (t.fee > 0 && t.feeCategoryId != null) setOf(t.feeCategoryId) else emptySet())
     }
     return (tx + tr).sortedWith(compareByDescending<HistoryRow> { it.date }.thenByDescending { it.createdAt }.thenByDescending { it.id })
 }
+
+/** Opened from the Dashboard: one category in one month. */
+data class CategoryFilter(val categoryId: String, val period: app.pfcs.core.YearMonth)
 
 enum class Show { Active, Voided, All }
 
@@ -81,11 +91,14 @@ fun Show.label() = when (this) {
 }
 
 @Composable
-fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier, initialType: EntryType? = null, onCopy: (String) -> Unit = {}) {
+fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -> Unit, modifier: Modifier = Modifier, initialType: EntryType? = null, onCopy: (String) -> Unit = {},
+    filter: CategoryFilter? = null,
+) {
     var show by rememberSaveable { mutableStateOf(Show.Active) }
-    var type by rememberSaveable { mutableStateOf(initialType) }
-    var from by rememberSaveable { mutableStateOf("") }
-    var to by rememberSaveable { mutableStateOf("") }
+    var type by rememberSaveable(filter) { mutableStateOf(initialType) }
+    var category by rememberSaveable(filter) { mutableStateOf(filter?.categoryId) }
+    var from by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.period.start) } ?: "") }
+    var to by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.period.next().start.minus(1, kotlinx.datetime.DateTimeUnit.DAY)) } ?: "") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
 
     val all = historyRows(ledger)
@@ -93,7 +106,8 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
     val t = Parse.date(to)
     val rows = all.filter {
         (show == Show.All || it.voided == (show == Show.Voided)) && (type == null || it.type == type) &&
-            (f == null || it.date >= f) && (t == null || it.date <= t)
+            (f == null || it.date >= f) && (t == null || it.date <= t) &&
+            (category == null || category in it.categoryIds)
     }
     val cur = ledger.settings.baseCurrency
 
@@ -115,6 +129,13 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
                         border = FilterChipDefaults.filterChipBorder(enabled = true, selected = type == e, borderColor = c.copy(alpha = 0.6f)),
                     )
                 }
+            }
+            category?.let { id ->
+                InputChip(
+                    selected = true, onClick = { category = null; from = ""; to = "" },
+                    label = { Text(L("Category: ", "Kategorija: ") + (ledger.category(id)?.name ?: id)) },
+                    trailingIcon = { Icon(Icons.Filled.Close, L("Show all", "Prikaži sve"), Modifier.size(18.dp)) },
+                )
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateField(L("From", "Od"), from, { from = it }, Modifier.weight(1f), clearable = true)

@@ -2,6 +2,7 @@ package app.pfcs.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,7 +49,7 @@ import kotlin.math.roundToInt
 
 /** DASHBOARD: the chosen month at a glance. */
 @Composable
-fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
+fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> Unit, modifier: Modifier = Modifier, onCategory: (String) -> Unit = {}) {
     val cur = ledger.settings.baseCurrency
     val s = Reports.monthSummary(ledger, period)
     val balances = Reports.allBalances(ledger)
@@ -88,7 +89,7 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
         }
 
         SectionCard(L("EXPENSES BY CATEGORY", "TROŠKOVI PO KATEGORIJAMA"), accent = Coral) {
-            ExpensePie(ledger, period)
+            ExpensePie(ledger, period, onCategory)
         }
 
         SectionCard(L("ACCOUNTS", "RAČUNI"), accent = Color(0xFF4F7CFF)) {
@@ -116,7 +117,7 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
             val budgeted = rows.filter { it.category.type == CategoryType.Expense && (it.planned != null || it.actual != 0L) }
             if (budgeted.isEmpty()) Text(L("No expense budget or expenses this month.", "Ovog mjeseca nema plana ni troškova."), style = MaterialTheme.typography.bodySmall)
             budgeted.forEach { r ->
-                Column {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onCategory(r.category.id) }.padding(vertical = 2.dp)) {
                     Row(Modifier.fillMaxWidth()) {
                         Text(r.category.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
@@ -170,7 +171,7 @@ private fun Tile(label: String, value: Long, color: Color, icon: ImageVector, mo
 
 /** Expenses by category as a pie, like the DASHBOARD chart of the workbook. Up to 7 slices, the rest as Other. */
 @Composable
-private fun ExpensePie(ledger: Ledger, period: YearMonth) {
+private fun ExpensePie(ledger: Ledger, period: YearMonth, onCategory: (String) -> Unit) {
     val shares = Reports.expensesByCategory(ledger, period)
     if (shares.isEmpty()) {
         Text(L("No expenses this month.", "Nema troškova ovog mjeseca."), style = MaterialTheme.typography.bodySmall)
@@ -183,6 +184,7 @@ private fun ExpensePie(ledger: Ledger, period: YearMonth) {
     val rest = shares.drop(7)
     val slices = top.map { Triple(it.category.name, it.amount, colorOf(it.category.id)) } +
         (if (rest.isEmpty()) emptyList() else listOf(Triple(L("Other", "Ostalo"), rest.sumOf { it.amount }, ChartColors.last())))
+    val ids = top.map { it.category.id }
     val pct = Reports.largestRemainder(slices.map { it.second })
     val total = slices.sumOf { it.second }.toFloat()
     val gap = MaterialTheme.colorScheme.surface
@@ -204,7 +206,9 @@ private fun ExpensePie(ledger: Ledger, period: YearMonth) {
         }
     }
     slices.forEachIndexed { i, (name, amount, color) ->
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        val id = ids.getOrNull(i)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (id != null) Modifier.clickable { onCategory(id) } else Modifier)
+            .padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(Modifier.size(12.dp).background(color, CircleShape))
             Text(name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(Fmt.money(amount), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)

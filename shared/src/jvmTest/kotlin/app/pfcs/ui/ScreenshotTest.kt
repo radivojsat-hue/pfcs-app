@@ -106,6 +106,7 @@ class ScreenshotTest {
         val jan = YearMonth(2026, 1)
         shot(prefix + "1-dashboard") { DashboardScreen(l, jan, {}) }
         shot(prefix + "2-history") { HistoryScreen(p, l, it, {}) }
+        shot(prefix + "2c-history-category") { HistoryScreen(p, l, it, {}, filter = CategoryFilter("CAT-EXP-004", jan)) }
         shot(prefix + "2b-history-expense-dark", dark = true) { HistoryScreen(p, l, it, {}, initialType = EntryType.Expense) }
         shot(prefix + "3-entry-new") { EntryScreen(p, l, it, null, {}) }
         shot(prefix + "4-entry-edit-transfer") { EntryScreen(p, l, it, "TR-000001", {}) }

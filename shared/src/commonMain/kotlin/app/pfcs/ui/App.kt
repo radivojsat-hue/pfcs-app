@@ -165,6 +165,8 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         // null = no form open; "" = new entry; an ID = editing that record; "copy:ID" = new entry copied from that record
         var entry by rememberSaveable { mutableStateOf<String?>(null) }
         var page by rememberSaveable { mutableStateOf<Page?>(null) }
+        // Set when a category on the Dashboard opens its transactions.
+        var historyFilter by remember { mutableStateOf<CategoryFilter?>(null) }
         val title = when {
             entry != null -> if (entry!!.isEmpty()) L("New entry", "Novi unos") else if (entry!!.startsWith(COPY)) L("Copy of ", "Kopija ") + entry!!.removePrefix(COPY) else L("Edit ", "Izmjena ") + entry
             page != null -> page!!.title
@@ -212,7 +214,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
             bottomBar = {
                 if (entry == null && page == null) NavigationBar {
                     Tab.entries.forEach { t ->
-                        NavigationBarItem(selected = tab == t, onClick = { tab = t },
+                        NavigationBarItem(selected = tab == t, onClick = { tab = t; historyFilter = null },
                             icon = { Icon(t.icon, null) }, label = { Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false) })
                     }
                 }
@@ -236,8 +238,8 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                     }
                     page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m, update = ::updatePrefs)
                     page == Page.Help -> HelpScreen(m, onIntro = { page = null; intro = true })
-                    tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m)
-                    tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m, onCopy = { entry = COPY + it })
+                    tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m, onCategory = { historyFilter = CategoryFilter(it, period); tab = Tab.History })
+                    tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m, onCopy = { entry = COPY + it }, filter = historyFilter)
                     tab == Tab.Budget -> BudgetScreen(pfcs, ledger, runner, period, { period = it }, m)
                     tab == Tab.Setup -> SetupScreen(pfcs, ledger, runner, platform, m)
                 }

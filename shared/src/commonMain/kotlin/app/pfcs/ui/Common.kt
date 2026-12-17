@@ -292,10 +292,10 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
         isError = isError,
         interactionSource = taps,
         trailingIcon = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (clearable && value.isNotBlank()) {
-                    IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, L("Clear", "Obriši")) }
-                }
+            // A set filter date shows only the clear button (the field itself opens the calendar), so the date fits.
+            if (clearable && value.isNotBlank()) {
+                IconButton(onClick = { onChange("") }) { Icon(Icons.Filled.Clear, L("Clear", "Obriši")) }
+            } else {
                 IconButton(onClick = { picking = true }) { Icon(Icons.Filled.CalendarMonth, L("Choose date", "Izaberi datum")) }
             }
         },
