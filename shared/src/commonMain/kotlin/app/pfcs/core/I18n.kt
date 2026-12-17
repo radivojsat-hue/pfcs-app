@@ -78,7 +78,7 @@ object I18n {
             cache.getOrPut(lang to sr) {
                 when (lang) {
                     Lang.Bosanski -> Words.replace(sr, Words.BOSNIAN)
-                    Lang.Hrvatski -> Words.replace(sr, Words.CROATIAN)
+                    Lang.Hrvatski -> Words.croatian(sr)
                     Lang.Srpski -> Words.ekavian(sr)
                     else -> Cyrillic.of(Words.ekavian(sr))
                 }
@@ -153,7 +153,21 @@ internal object Words {
         "hrastovi" to "hrastovi", "lijek" to "lek", "lijekovi" to "lekovi", "snijeg" to "sneg", "vjeverica" to "veverica",
         "unaprijed" to "unapred", "izmijeniš" to "izmeniš", "zamijenim" to "zamenim", "bezbjedni" to "bezbedni",
         "bezbjedno" to "bezbedno",
+        // Serbian says "podešavanja" where Bosnian and Croatian say "postavke"
+        "postavke" to "podešavanja", "postavki" to "podešavanja", "postavkama" to "podešavanjima",
     )
+
+    /** "Datoteka" is feminine and declines differently from "fajl", so these phrases change as a whole. */
+    private val CROATIAN_PHRASES = listOf(
+        "kao fajl" to "kao datoteku", "u fajl" to "u datoteku", "na fajl" to "na datoteku",
+        "ovaj fajl" to "ova datoteka", "ovog fajla" to "ove datoteke", "ovom fajlu" to "ovoj datoteci",
+    ).map { (from, to) -> Regex("\\b" + from + "\\b", RegexOption.IGNORE_CASE) to to }
+
+    fun croatian(text: String): String {
+        var t = text
+        for ((r, to) in CROATIAN_PHRASES) t = r.replace(t) { m -> if (m.value[0].isUpperCase()) to.replaceFirstChar { it.uppercase() } else to }
+        return replace(t, CROATIAN)
+    }
 
     val CROATIAN = mapOf(
         "realizovano" to "realizirano", "realizovani" to "realizirani", "realizovana" to "realizirana",
@@ -161,9 +175,6 @@ internal object Words {
         "januar" to "siječanj", "februar" to "veljača", "mart" to "ožujak", "april" to "travanj", "maj" to "svibanj",
         "jun" to "lipanj", "jul" to "srpanj", "avgust" to "kolovoz", "septembar" to "rujan", "oktobar" to "listopad",
         "novembar" to "studeni", "decembar" to "prosinac",
-        // budget
-        "budžet" to "proračun", "budžeta" to "proračuna", "budžetu" to "proračunu", "budžete" to "proračune",
-        "budžeti" to "proračuni", "budžetom" to "proračunom",
         // transfer
         "prenos" to "prijenos", "prenosa" to "prijenosa", "prenosu" to "prijenosu", "prenose" to "prijenose",
         "prenosi" to "prijenosi", "prenosom" to "prijenosom", "prevoz" to "prijevoz",
@@ -181,9 +192,9 @@ internal object Words {
         "ekran" to "zaslon", "ekrana" to "zaslona", "ekranu" to "zaslonu",
         "sistem" to "sustav", "plata" to "plaća", "porodica" to "obitelj", "finansije" to "financije",
         "lična" to "osobna", "lični" to "osobni", "primalac" to "primatelj", "primaoca" to "primatelja", "primaocem" to "primateljem",
-        "otkaži" to "odustani", "nazad" to "natrag", "šta" to "što", "ponovo" to "ponovno", "opciono" to "neobavezno",
+        "nazad" to "natrag", "šta" to "što", "ponovo" to "ponovno", "opciono" to "neobavezno",
         "dozvoljava" to "dopušta", "švajcarski" to "švicarski", "investicije" to "ulaganja", "hiljada" to "tisuća",
-        "sedmica" to "tjedan", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "mejlom" to "e-poštom", "folderu" to "mapi", "folder" to "mapa", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
+        "sedmica" to "tjedan", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "mejlom" to "e-poštom", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
     )
 }
 
@@ -194,7 +205,7 @@ internal object Cyrillic {
     private val KEEP = setOf("PFCS", "PIN", "JSON", "OK", "EUR", "BAM", "RSD", "HRK", "MKD", "CHF", "GBP", "USD", "HUF", "PLN",
         "CZK", "SEK", "NOK", "DKK", "RON", "BGN", "TRY", "CAD", "AUD", "JPY", "PDF", "SMS", "QR", "ID", "IBAN")
 
-    /** Names of products and services stay in Latin in any case and with any ending (Google Driveu, GOOGLE DRIVE). */
+    /** Names of products and services stay in Latin in any case and with any ending (Google Drive-u, GOOGLE DRIVE). */
     private val BRANDS = listOf("google", "gmail", "drive", "android", "excel", "play", "samsung", "iphone", "apple", "microsoft")
     private val ONE = mapOf(
         'a' to "а", 'b' to "б", 'c' to "ц", 'č' to "ч", 'ć' to "ћ", 'd' to "д", 'đ' to "ђ", 'e' to "е", 'f' to "ф",
@@ -206,7 +217,7 @@ internal object Cyrillic {
 
     private fun word(w: String): String {
         val lower = w.lowercase()
-        // A case ending on a Latin name goes after a hyphen, in Cyrillic: Driveu -> Drive-у.
+        // A case ending on a Latin name goes after a hyphen, in Cyrillic: Drive-u -> Drive-у.
         BRANDS.firstOrNull { lower.startsWith(it) }?.let { brand ->
             val stem = w.substring(0, brand.length)
             val ending = w.substring(brand.length).trimStart('-')

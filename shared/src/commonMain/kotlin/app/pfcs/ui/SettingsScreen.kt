@@ -155,7 +155,7 @@ fun SettingsScreen(
         SectionCard(L("ABOUT", "O APLIKACIJI")) {
             Text("Sojka · " + L("Personal finance", "Lične finansije"), fontWeight = FontWeight.SemiBold)
             Text(L("Version ", "Verzija ") + platform.appVersion, style = MaterialTheme.typography.bodySmall)
-            Text(L("Works offline. A Google account is only needed for Drive backup.", "Radi bez interneta. Google nalog je potreban samo za kopiju na Driveu."), style = MaterialTheme.typography.bodySmall)
+            Text(L("Works offline. A Google account is only needed for Drive backup.", "Radi bez interneta. Google nalog je potreban samo za kopiju na Drive-u."), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onHelp) { Text(L("Open Help", "Otvori pomoć")) }
         }
     }

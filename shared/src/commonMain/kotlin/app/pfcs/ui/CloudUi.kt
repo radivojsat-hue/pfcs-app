@@ -61,7 +61,7 @@ fun offerRestore(cloud: CloudBackup, file: CloudFile, pfcs: Pfcs, runner: Runner
     runner.ask(
         L("Backup found", "Pronađena rezervna kopija"),
         L("Google Drive has a backup from ${cloudTime(file.modified)}.\nReplace the data in the app with it?",
-            "Na Google Driveu postoji rezervna kopija od ${cloudTime(file.modified)}.\nDa li da njom zamijenim podatke u aplikaciji?"),
+            "Na Google Drive-u postoji rezervna kopija od ${cloudTime(file.modified)}.\nDa li da njom zamijenim podatke u aplikaciji?"),
     ) {
         runner.launch {
             when (val d = cloud.download(file)) {
@@ -106,7 +106,7 @@ fun GoogleDriveCard(pfcs: Pfcs, runner: Runner, cloud: CloudBackup, prefs: Prefs
                 Text(account ?: L("Not connected", "Nije povezano"), fontWeight = FontWeight.SemiBold)
                 Text(
                     if (account == null) L("Connect your Google account to keep a backup on your own Google Drive and get it back on a new phone.",
-                        "Poveži Google nalog da se rezervna kopija čuva na tvom Google Driveu i da je vratiš na novom telefonu.")
+                        "Poveži Google nalog da se rezervna kopija čuva na tvom Google Drive-u i da je vratiš na novom telefonu.")
                     else L("Last backup: ", "Posljednja kopija: ") + (prefs.lastCloudBackup?.let { cloudTime(it) } ?: L("none yet", "još nema")),
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -121,7 +121,7 @@ fun GoogleDriveCard(pfcs: Pfcs, runner: Runner, cloud: CloudBackup, prefs: Prefs
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(L("Automatic backup", "Automatska kopija"), fontWeight = FontWeight.SemiBold)
-                    Text(L("Saves a copy to Drive a few seconds after each change.", "Čuva kopiju na Driveu nekoliko sekundi poslije svake izmjene."),
+                    Text(L("Saves a copy to Drive a few seconds after each change.", "Čuva kopiju na Drive-u nekoliko sekundi poslije svake izmjene."),
                         style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(prefs.cloudAuto, { on -> update { it.copy(cloudAuto = on) } })
@@ -130,7 +130,7 @@ fun GoogleDriveCard(pfcs: Pfcs, runner: Runner, cloud: CloudBackup, prefs: Prefs
                 OutlinedButton(onClick = {
                     work {
                         when (val r = backupIfChanged(cloud, pfcs, prefs, update, force = true)) {
-                            is CloudResult.Ok -> runner.dialog = DialogState(L("Backup saved", "Kopija sačuvana"), L("The backup is on your Google Drive.", "Kopija je na tvom Google Driveu."))
+                            is CloudResult.Ok -> runner.dialog = DialogState(L("Backup saved", "Kopija sačuvana"), L("The backup is on your Google Drive.", "Kopija je na tvom Google Drive-u."))
                             is CloudResult.Failed -> runner.dialog = DialogState(L("Backup", "Rezervna kopija"), cloudProblem(r))
                         }
                     }
@@ -140,13 +140,13 @@ fun GoogleDriveCard(pfcs: Pfcs, runner: Runner, cloud: CloudBackup, prefs: Prefs
                         when (val r = cloud.latest()) {
                             is CloudResult.Failed -> runner.dialog = DialogState(L("Restore backup", "Vrati kopiju"), cloudProblem(r))
                             is CloudResult.Ok -> r.value?.let { offerRestore(cloud, it, pfcs, runner, update) }
-                                ?: run { runner.dialog = DialogState(L("Restore backup", "Vrati kopiju"), L("There is no backup on Google Drive yet.", "Na Google Driveu još nema kopije.")) }
+                                ?: run { runner.dialog = DialogState(L("Restore backup", "Vrati kopiju"), L("There is no backup on Google Drive yet.", "Na Google Drive-u još nema kopije.")) }
                         }
                     }
                 }, enabled = !busy, modifier = Modifier.weight(1f)) { Text(L("Restore", "Vrati kopiju")) }
             }
             TextButton(onClick = {
-                runner.ask(L("Disconnect", "Odjava"), L("Disconnect $account? The backups stay on your Google Drive.", "Odjaviti $account? Kopije ostaju na tvom Google Driveu.")) {
+                runner.ask(L("Disconnect", "Odjava"), L("Disconnect $account? The backups stay on your Google Drive.", "Odjaviti $account? Kopije ostaju na tvom Google Drive-u.")) {
                     work { cloud.disconnect(); update { it.copy(googleAccount = null, lastCloudHash = null) } }
                 }
             }, enabled = !busy) { Text(L("Disconnect Google account", "Odjavi Google nalog")) }

@@ -29,32 +29,32 @@ object Help {
         get() = L(
             "Link a refund to the expense it pays back. The refund then uses the category of that expense, " +
                 "cannot be dated before it and cannot be larger than what is left to refund.\n\n" +
-                "Leave it as No link for money back that belongs to no recorded expense; then choose an Expense category.",
+                "Leave it as “No link” for money back that belongs to no recorded expense; then choose an Expense category.",
             "Poveži povrat sa troškom koji vraća. Povrat tada koristi kategoriju tog troška, " +
                 "ne može imati datum prije njega i ne može biti veći od iznosa koji je ostao za povrat.\n\n" +
-                "Ostavi Bez veze za novac koji nije vezan ni za jedan uneseni trošak; tada izaberi kategoriju troška.",
+                "Ostavi „Bez veze“ za novac koji nije vezan ni za jedan uneseni trošak; tada izaberi kategoriju troška.",
         )
 
     val FEE: String
         get() = L(
             "A fee the bank takes for the transfer. It leaves the account you send from, together with the amount, and counts once, " +
-                "as an expense in the category for transfer fees (Settings > Money), unless you choose another category here.\n\n" +
+                "as an expense in the category for transfer fees (“Settings > Money”), unless you choose another category here.\n\n" +
                 "Leave it empty if there is no fee.",
             "Provizija koju banka naplati za prenos. Skida se sa računa sa kog šalješ novac, zajedno sa iznosom, i računa se jednom, " +
-                "kao trošak u kategoriji za provizije (Postavke > Novac), osim ako ovdje izabereš drugu kategoriju.\n\n" +
+                "kao trošak u kategoriji za provizije („Postavke > Novac“), osim ako ovdje izabereš drugu kategoriju.\n\n" +
                 "Ostavi prazno ako provizije nema.",
         )
 
     val BUDGET: String
         get() = L(
             "Plan one amount per category and month.\n\n" +
-                "Empty means Not budgeted: there is no plan. 0 means you plan to spend nothing.\n\n" +
-                "Typed amounts are yellow until you tap Save budget. Discard brings back the saved amounts. " +
-                "Copy previous fills in last month's plan for you to check and save.",
+                "Empty means “Not budgeted”: there is no plan. 0 means you plan to spend nothing.\n\n" +
+                "Typed amounts are yellow until you tap “Save budget”. “Discard” brings back the saved amounts. " +
+                "“Copy previous” fills in last month's plan for you to check and save.",
             "Planiraj jedan iznos po kategoriji i mjesecu.\n\n" +
-                "Prazno znači Nije planirano: plana nema. 0 znači da planiraš da ne potrošiš ništa.\n\n" +
-                "Upisani iznosi su žuti dok ne dodirneš Sačuvaj budžet. Odbaci vraća sačuvane iznose. " +
-                "Kopiraj prethodni popunjava plan prošlog mjeseca, da ga provjeriš i sačuvaš.",
+                "Prazno znači „Nije planirano“: plana nema. 0 znači da planiraš da ne potrošiš ništa.\n\n" +
+                "Upisani iznosi su žuti dok ne dodirneš „Sačuvaj budžet“. „Odbaci“ vraća sačuvane iznose. " +
+                "„Kopiraj prethodni“ popunjava plan prošlog mjeseca, da ga provjeriš i sačuvaš.",
         )
 
     data class Topic(val title: String, val text: String)
@@ -66,8 +66,8 @@ object Help {
         Topic(
             "Getting started",
             "1. Accounts: check your accounts. Set each account's opening balance and the date it applies from.\n" +
-                "2. Settings > Money: choose your currency before the first entry. After that it is locked.\n" +
-                "3. Tap Add to record money coming in and going out.\n" +
+                "2. “Settings > Money”: choose your currency before the first entry. After that it is locked.\n" +
+                "3. Tap “Add” to record money coming in and going out.\n" +
                 "4. Budget: plan the month if you want to compare plan and reality.\n" +
                 "5. Dashboard: see balances, the month's income and expenses, and the last 12 months.",
         ),
@@ -84,11 +84,11 @@ object Help {
         Topic("Transfers and fees", FEE + "\n\nThe account you send from and the account you send to must be different."),
         Topic(
             "Editing, Void and Restore",
-            "Tap a record in Transactions to see it.\n\n" +
-                "Edit: change it. It keeps its ID; the type cannot change.\n\n" +
-                "Void: cancel it. It stays in the history as Voided and no longer counts in balances and totals. " +
+            "Tap a record in “Transactions” to see it.\n\n" +
+                "“Edit”: change it. It keeps its ID; the type cannot change.\n\n" +
+                "“Void”: cancel it. It stays in the history as “Voided” and no longer counts in balances and totals. " +
                 "An expense with active refunds can be voided only after its refunds.\n\n" +
-                "Restore: count a voided record again. Show Voided to list them.",
+                "“Restore”: count a voided record again. Show “Voided” to list them.",
         ),
         Topic("Budget", BUDGET),
         Topic(
@@ -101,27 +101,27 @@ object Help {
         ),
         Topic(
             "Accounts and categories",
-            "The Accounts tab lists your accounts and categories. Tap one to change it.\n\n" +
-                "Deactivate hides it from new entries but keeps its history. Delete works only for one that was never used.\n\n" +
+            "The “Accounts” tab lists your accounts and categories. Tap one to change it.\n\n" +
+                "“Deactivate” hides it from new entries but keeps its history. “Delete” works only for one that was never used.\n\n" +
                 "An account's opening date cannot move past its first transaction.",
         ),
         Topic(
             "Your data and backups",
             "Your data is stored on this phone. Sojka has no server of its own.\n\n" +
-                "Google Drive (Settings): connect your Google account and Sojka keeps a backup on your own Google Drive, in a hidden folder " +
+                "Google Drive (“Settings”): connect your Google account and Sojka keeps a backup on your own Google Drive, in a hidden folder " +
                 "only this app can see. It saves a copy a few seconds after each change. On a new phone, connect the same account and " +
                 "Sojka offers to bring your data back.\n\n" +
-                "Backup file (Settings > Data): Save backup writes everything to a file; keep it somewhere safe, for example send it to yourself by e-mail. " +
-                "Restore backup replaces all data in the app with the file.\n\n" +
+                "Backup file (“Settings > Data”): “Save backup” writes everything to a file; keep it somewhere safe, for example send it to yourself by e-mail. " +
+                "“Restore backup” replaces all data in the app with the file.\n\n" +
                 "Uninstalling the app deletes the data on the phone, so make a backup first.",
         ),
         Topic(
             "Questions",
             "Why can't I change the currency?\nIt is locked once records exist, because all amounts are in that currency.\n\n" +
-                "Why is 'Transfer fees' missing from the Expense categories?\nFees are recorded with the transfer they belong to.\n\n" +
-                "Why was my date refused?\nA record cannot be dated before the account's opening date. Change the opening date in Accounts if needed.\n\n" +
+                "Why is “Transfer fees” missing from the Expense categories?\nFees are recorded with the transfer they belong to.\n\n" +
+                "Why was my date refused?\nA record cannot be dated before the account's opening date. Change the opening date in “Accounts” if needed.\n\n" +
                 "The app warned that a balance is below zero. Was it saved?\nYes. The warning is only a reminder.\n\n" +
-                "How do I change the language?\nSettings > Appearance > Language.",
+                "How do I change the language?\n“Settings > Appearance > Language”.",
         ),
     )
 
@@ -129,10 +129,10 @@ object Help {
         Topic(
             "Prvi koraci",
             "1. Računi: provjeri svoje račune. Za svaki unesi početno stanje i datum od kojeg važi.\n" +
-                "2. Postavke > Novac: izaberi valutu prije prvog unosa. Poslije toga je zaključana.\n" +
-                "3. Dodirni Dodaj da uneseš novac koji dolazi i odlazi.\n" +
+                "2. „Postavke > Novac“: izaberi valutu prije prvog unosa. Poslije toga je zaključana.\n" +
+                "3. Dodirni „Dodaj“ da uneseš novac koji dolazi i odlazi.\n" +
                 "4. Budžet: isplaniraj mjesec ako želiš da porediš plan i stvarnost.\n" +
-                "5. Pregled: stanja računa, prihodi i troškovi mjeseca i posljednjih 12 mjeseci.",
+                "5. Pregled: stanja računa, prihodi i troškovi mjeseca i u posljednjih 12 mjeseci.",
         ),
         Topic(
             "Četiri tipa unosa",
@@ -147,11 +147,11 @@ object Help {
         Topic("Prenosi i provizije", FEE + "\n\nRačun sa kog šalješ i račun na koji šalješ moraju biti različiti."),
         Topic(
             "Izmjena, poništavanje i vraćanje",
-            "Dodirni zapis u Transakcijama da ga vidiš.\n\n" +
-                "Izmijeni: promijeni ga. Zadržava isti ID; tip se ne može promijeniti.\n\n" +
-                "Poništi: otkaži ga. Ostaje u istoriji kao poništen i više se ne računa u stanja i zbirove. " +
+            "Dodirni zapis u „Transakcijama“ da ga vidiš.\n\n" +
+                "„Izmijeni“: promijeni ga. Zadržava isti ID; tip se ne može promijeniti.\n\n" +
+                "„Poništi“: otkaži ga. Ostaje u istoriji kao poništen i više se ne računa u stanja i zbirove. " +
                 "Trošak sa aktivnim povratima može se poništiti tek kada se ponište povrati.\n\n" +
-                "Vrati: ponovo računaj poništen zapis. Izaberi Poništeni da ih vidiš.",
+                "„Vrati“: ponovo računaj poništen zapis. Izaberi „Poništeni“ da ih vidiš.",
         ),
         Topic("Budžet", BUDGET),
         Topic(
@@ -164,27 +164,27 @@ object Help {
         ),
         Topic(
             "Računi i kategorije",
-            "Kartica Računi prikazuje tvoje račune i kategorije. Dodirni jedan da ga promijeniš.\n\n" +
-                "Deaktiviraj ga sklanja iz novih unosa, ali čuva istoriju. Brisanje radi samo za ono što nikad nije korišteno.\n\n" +
+            "Kartica „Računi“ prikazuje tvoje račune i kategorije. Dodirni jedan da ga promijeniš.\n\n" +
+                "„Deaktiviraj“ ga sklanja iz novih unosa, ali čuva istoriju. „Obriši“ radi samo za ono što nikad nije korišteno.\n\n" +
                 "Datum početnog stanja računa ne može biti poslije njegove prve transakcije.",
         ),
         Topic(
             "Tvoji podaci i rezervne kopije",
             "Podaci se čuvaju na ovom telefonu. Sojka nema svoj server.\n\n" +
-                "Google Drive (Postavke): poveži Google nalog i Sojka čuva rezervnu kopiju na tvom Google Driveu, u skrivenom folderu " +
+                "Google Drive („Postavke“): poveži Google nalog i Sojka čuva rezervnu kopiju na tvom Google Drive-u, u skrivenom folderu " +
                 "koji vidi samo ova aplikacija. Kopija se pravi nekoliko sekundi poslije svake izmjene. Na novom telefonu poveži isti nalog " +
                 "i Sojka će ponuditi da vrati podatke.\n\n" +
-                "Kopija u fajlu (Postavke > Podaci): Sačuvaj kopiju upisuje sve u fajl; čuvaj ga na sigurnom, npr. pošalji ga sebi mejlom. " +
-                "Vrati kopiju zamjenjuje sve podatke u aplikaciji podacima iz fajla.\n\n" +
+                "Kopija u fajlu („Postavke > Podaci“): „Sačuvaj kopiju“ upisuje sve u fajl. Kopiju čuvaj na sigurnom, npr. pošalji je sebi mejlom. " +
+                "„Vrati kopiju“ zamjenjuje sve podatke u aplikaciji podacima iz fajla.\n\n" +
                 "Deinstaliranjem aplikacije brišu se podaci sa telefona, zato prvo napravi kopiju.",
         ),
         Topic(
             "Česta pitanja",
             "Zašto ne mogu promijeniti valutu?\nZaključana je čim postoje zapisi, jer su svi iznosi u toj valuti.\n\n" +
-                "Zašto 'Provizije za prenos' nema među kategorijama troška?\nProvizija se unosi zajedno sa prenosom kojem pripada.\n\n" +
-                "Zašto datum nije prihvaćen?\nZapis ne može imati datum prije datuma početnog stanja računa. Po potrebi ga promijeni u Računima.\n\n" +
+                "Zašto „Provizije za prenos“ nema među kategorijama troška?\nProvizija se unosi zajedno sa prenosom kojem pripada.\n\n" +
+                "Zašto datum nije prihvaćen?\nZapis ne može imati datum prije datuma početnog stanja računa. Po potrebi ga promijeni u „Računima“.\n\n" +
                 "Aplikacija je upozorila da je stanje ispod nule. Da li je sačuvano?\nJeste. Upozorenje je samo podsjetnik.\n\n" +
-                "Kako da promijenim jezik?\nPostavke > Izgled > Jezik.",
+                "Kako da promijenim jezik?\n„Postavke > Izgled > Jezik“.",
         ),
     )
 }
