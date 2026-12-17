@@ -55,8 +55,23 @@ object I18n {
 
     private val cache = HashMap<Pair<Lang, String>, String>()
 
-    /** The base local text (Serbian Latin) in [lang]. */
-    fun local(sr: String, lang: Lang = this.lang): String = when (lang) {
+    /** The base local text (Serbian Latin) in [lang]. Parts marked with [raw] stay exactly as written. */
+    fun local(sr: String, lang: Lang = this.lang): String {
+        if (RAW_START !in sr) return localPlain(sr, lang)
+        val out = StringBuilder()
+        var i = 0
+        while (i < sr.length) {
+            val start = sr.indexOf(RAW_START, i)
+            if (start < 0) { out.append(localPlain(sr.substring(i), lang)); break }
+            out.append(localPlain(sr.substring(i, start), lang))
+            val end = sr.indexOf(RAW_END, start + 1).let { if (it < 0) sr.length else it }
+            out.append(sr, start + 1, end)
+            i = end + 1
+        }
+        return out.toString()
+    }
+
+    private fun localPlain(sr: String, lang: Lang): String = when (lang) {
         Lang.English -> sr
         else -> {
             if (cache.size > 4000) cache.clear()
@@ -64,8 +79,8 @@ object I18n {
                 when (lang) {
                     Lang.Bosanski -> Words.replace(sr, Words.BOSNIAN)
                     Lang.Hrvatski -> Words.replace(sr, Words.CROATIAN)
-                    Lang.Srpski -> Words.replace(sr, Words.EKAVIAN)
-                    else -> Cyrillic.of(Words.replace(sr, Words.EKAVIAN))
+                    Lang.Srpski -> Words.ekavian(sr)
+                    else -> Cyrillic.of(Words.ekavian(sr))
                 }
             }
         }
@@ -73,7 +88,16 @@ object I18n {
 }
 
 /** The text for the current language: English, or the local base text (Serbian ijekavian, Latin script). */
-fun L(en: String, sr: String): String = if (I18n.lang.local) I18n.local(sr) else en
+fun L(en: String, sr: String): String = if (I18n.lang.local) I18n.local(sr) else stripRaw(en)
+
+internal const val RAW_START = '\uE000'
+internal const val RAW_END = '\uE001'
+
+/** Marks a name the person typed (an account, a category), so it is never translated or written in Cyrillic. */
+fun raw(text: String): String = "$RAW_START$text$RAW_END"
+
+internal fun stripRaw(text: String): String =
+    if (RAW_START in text) text.replace(RAW_START.toString(), "").replace(RAW_END.toString(), "") else text
 
 /** Word swaps from the Serbian base text; capitals are kept as written. */
 internal object Words {
@@ -94,6 +118,15 @@ internal object Words {
         "švajcarski" to "švicarski", "jun" to "juni", "jul" to "juli", "avgust" to "august",
         "opciono" to "opcionalno", "evro" to "euro",
     )
+
+    /** Phrases where a word changes only together with its neighbour ("njega" alone is the pronoun). */
+    private val EKAVIAN_PHRASES = listOf(Regex("(?i)\\b(lična|lićna) (n)(j)(ega)\\b"))
+
+    fun ekavian(text: String): String {
+        var t = text
+        for (r in EKAVIAN_PHRASES) t = r.replace(t) { m -> m.groupValues[1] + " " + m.groupValues[2] + m.groupValues[4] }
+        return replace(t, EKAVIAN)
+    }
 
     /** Serbian is written in ekavian; the base text is ijekavian. */
     val EKAVIAN = mapOf(
@@ -157,8 +190,12 @@ internal object Words {
 /** Serbian Latin to Serbian Cyrillic. Codes, IDs and foreign words (with q, w, x or y) stay in Latin. */
 internal object Cyrillic {
     private val TOKEN = Regex("[\\p{L}\\p{N}_-]+")
+    /** Codes and abbreviations, kept as written. */
     private val KEEP = setOf("PFCS", "PIN", "JSON", "OK", "EUR", "BAM", "RSD", "HRK", "MKD", "CHF", "GBP", "USD", "HUF", "PLN",
-        "CZK", "SEK", "NOK", "DKK", "RON", "BGN", "TRY", "CAD", "AUD", "JPY", "Google", "Android", "Drive", "Excel", "Play")
+        "CZK", "SEK", "NOK", "DKK", "RON", "BGN", "TRY", "CAD", "AUD", "JPY", "PDF", "SMS", "QR", "ID", "IBAN")
+
+    /** Names of products and services stay in Latin in any case and with any ending (Google Driveu, GOOGLE DRIVE). */
+    private val BRANDS = listOf("google", "gmail", "drive", "android", "excel", "play", "samsung", "iphone", "apple", "microsoft")
     private val ONE = mapOf(
         'a' to "а", 'b' to "б", 'c' to "ц", 'č' to "ч", 'ć' to "ћ", 'd' to "д", 'đ' to "ђ", 'e' to "е", 'f' to "ф",
         'g' to "г", 'h' to "х", 'i' to "и", 'j' to "ј", 'k' to "к", 'l' to "л", 'm' to "м", 'n' to "н", 'o' to "о",
@@ -168,7 +205,9 @@ internal object Cyrillic {
     fun of(text: String): String = TOKEN.replace(text) { m -> word(m.value) }
 
     private fun word(w: String): String {
-        if (w in KEEP || w.any { it.isDigit() || it.lowercaseChar() in "qwxy" }) return w
+        val lower = w.lowercase()
+        if (w.uppercase() in KEEP && (w == w.uppercase() || w.length <= 2) || BRANDS.any { lower.startsWith(it) } ||
+            w.any { it.isDigit() || it.lowercaseChar() in "qwxy" }) return w
         val out = StringBuilder()
         var i = 0
         while (i < w.length) {

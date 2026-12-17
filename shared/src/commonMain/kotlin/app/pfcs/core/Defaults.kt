@@ -77,7 +77,9 @@ object Defaults {
     fun localize(l: Ledger, lang: Lang): Ledger {
         fun pick(en: String, srName: String) = if (lang.local) I18n.local(srName, lang) else en
         // A starting name in any of the app's languages.
-        fun known(name: String, en: String, srName: String) = name == en || Lang.entries.any { it.local && I18n.local(srName, it) == name }
+        // Also the forms earlier versions stored: the ijekavian base text and its Cyrillic (version 0.7).
+        fun known(name: String, en: String, srName: String) = name == en || name == srName || name == Cyrillic.of(srName) ||
+            Lang.entries.any { it.local && I18n.local(srName, it) == name }
         val accounts = l.accounts.map { a ->
             val i = idx(a.id, "ACC-") ?: return@map a
             val en = ACCOUNTS.getOrNull(i) ?: return@map a

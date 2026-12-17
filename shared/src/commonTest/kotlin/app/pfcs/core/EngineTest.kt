@@ -390,6 +390,11 @@ class I18nTest {
         assertEquals("Месец", I18n.local("Mjesec", Lang.SrpskiCirilica))
         assertEquals("Mjesec", I18n.local("Mjesec", Lang.Bosanski))
         assertEquals("Realizirano", I18n.local("Realizovano", Lang.Hrvatski))
+        assertEquals("GOOGLE DRIVE · Na Google Driveu · Gmail", I18n.local("GOOGLE DRIVE · Na Google Driveu · Gmail", Lang.SrpskiCirilica).replace("На", "Na"))
+        assertEquals("Лична нега, а њега не", I18n.local("Lična njega, a njega ne", Lang.SrpskiCirilica))
+        assertEquals("Lična njega", I18n.local("Lična njega", Lang.Bosanski))
+        assertEquals("Стање рачуна Shopping Mjesec", I18n.local("Stanje računa " + raw("Shopping Mjesec"), Lang.SrpskiCirilica))
+        assertEquals("Balance Shopping", run { I18n.lang = Lang.English; L("Balance " + raw("Shopping"), "x") })
     }
 
     @Test fun croatianAndCyrillicStartingData() {
@@ -403,6 +408,11 @@ class I18nTest {
             l = Defaults.localize(l, Lang.SrpskiCirilica)
             assertEquals("Плата", l.category("CAT-INC-001")?.name)
             assertEquals("Текући рачун", l.accounts[0].name)
+            // Names stored by version 0.7 (ijekavian Cyrillic) are still recognised and become ekavian.
+            l = l.copy(categories = l.categories.map { if (it.id == "CAT-EXP-012") it.copy(name = "Дјеца") else it })
+            l = Defaults.localize(l, Lang.SrpskiCirilica)
+            assertEquals("Деца", l.category("CAT-EXP-012")?.name)
+            assertEquals("Лична нега", l.category("CAT-EXP-007")?.name)
             l = Defaults.localize(l, Lang.English)
             assertEquals("Salary", l.category("CAT-INC-001")?.name)
         } finally {

@@ -72,9 +72,9 @@ private fun pages(withCloud: Boolean) = listOfNotNull(
     IntroPage(
         L("Budget and overview", "Budžet i pregled"),
         L("In Budget, plan how much you want to spend in each category this month and see how much of your income is allocated.\n\n" +
-            "The Dashboard shows your balances, the month's income and expenses, a pie chart by category and the last 12 months.",
+            "The Dashboard shows your balances, the month's income and expenses, a chart of expenses by category and the last 12 months.",
             "U Budžetu isplaniraj koliko želiš da potrošiš po kategorijama ovog mjeseca i vidi koliko je prihoda raspodijeljeno.\n\n" +
-                "Pregled pokazuje stanja računa, prihode i troškove mjeseca, pitu po kategorijama i posljednjih 12 mjeseci."),
+                "Pregled pokazuje stanja računa, prihode i troškove mjeseca, grafikon troškova po kategorijama i posljednjih 12 mjeseci."),
         Icons.Filled.PieChart, Coral,
     ),
     IntroPage(
