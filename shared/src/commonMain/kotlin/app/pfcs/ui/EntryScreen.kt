@@ -75,10 +75,13 @@ fun EntryScreen(
             (type == EntryType.Transfer || type == EntryType.Refund || it.id != feeId || it.id == category)
     }.map { Choice(it.id, it.name) }
     val refundable = pfcs.refundableExpenses(editId).map { (e, left) ->
-        Choice(e.id, "${e.id} · ${e.date.text()} · ${ledger.category(e.categoryId)?.name ?: ""} · left ${Fmt.money(left)}")
+        Choice(e.id, "${e.id} · ${e.date.text()} · ${ledger.category(e.categoryId)?.name ?: ""} · " + L("left ", "preostalo ") + Fmt.money(left))
     }
 
     ScreenColumn(modifier) {
+        if (editId == null) TipCard("entry", L(
+            "Choose the type at the top: income, expense, refund or transfer. An (i) next to a field explains it.",
+            "Izaberi tip na vrhu: prihod, trošak, povrat ili prenos. Ikonica (i) pored polja objašnjava to polje."))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
             EntryType.entries.forEachIndexed { i, t ->
                 SegmentedButton(

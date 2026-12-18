@@ -152,7 +152,7 @@ internal object Words {
         "pripremljen" to "pripremljen", "sigurnije" to "sigurnije", "zasjeda" to "zaseda", "pjesma" to "pesma",
         "hrastovi" to "hrastovi", "lijek" to "lek", "lijekovi" to "lekovi", "snijeg" to "sneg", "vjeverica" to "veverica",
         "unaprijed" to "unapred", "izmijeniš" to "izmeniš", "zamijenim" to "zamenim", "bezbjedni" to "bezbedni",
-        "bezbjedno" to "bezbedno",
+        "bezbjedno" to "bezbedno", "dolje" to "dole",
         // Serbian says "podešavanja" where Bosnian and Croatian say "postavke"
         "postavke" to "podešavanja", "postavki" to "podešavanja", "postavkama" to "podešavanjima",
     )

@@ -58,7 +58,15 @@ fun BudgetScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, period: YearMonth, 
     fun savedText(id: String) = Reports.planned(ledger, id, period)?.let { Fmt.amountInput(it) } ?: ""
     val changes = drafts.filter { (id, text) -> text.trim() != savedText(id) }
 
+    val tips = LocalTips.current
+
     ScreenColumn(modifier) {
+        if (tipOpen(tips, "budget")) TipCard("budget", L(
+            "Type a plan for each category, then tap “Save budget”. “Copy previous” brings over last month's plan.",
+            "Upiši plan po kategoriji, pa dodirni „Sačuvaj budžet“. „Kopiraj prethodni“ prenosi plan prošlog mjeseca."))
+        else if (rows.none { it.planned != null } && drafts.isEmpty()) HintCard(L(
+            "There is no plan for this month yet. Type amounts per category or tap “Copy previous”, then “Save budget”.",
+            "Za ovaj mjesec još nema plana. Upiši iznose po kategorijama ili dodirni „Kopiraj prethodni“, pa „Sačuvaj budžet“."))
         MonthSelector(period, { if (changes.isEmpty()) onPeriod(it) else runner.dialog = DialogState(L("Unsaved changes", "Nesačuvane izmjene"), L("Save budget or Discard changes first.", "Prvo sačuvaj budžet ili odbaci izmjene.")) })
         // Typed but unsaved amounts count too, so the split updates while planning.
         val alloc = Reports.allocation(rows) { r ->

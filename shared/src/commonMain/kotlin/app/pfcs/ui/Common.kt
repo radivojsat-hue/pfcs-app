@@ -31,6 +31,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lightbulb
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -365,6 +367,46 @@ fun Tag(text: String, color: Color) {
 }
 
 fun LocalDate.text() = Fmt.date(this)
+
+/** Tips shown once at the top of a screen; the ids of closed tips are kept in the preferences. */
+class Tips(val seen: Set<String>, val close: (String) -> Unit)
+
+val LocalTips = androidx.compose.runtime.compositionLocalOf { Tips(emptySet()) {} }
+
+/** A one-time tip with a close button. Once closed it stays hidden until Help brings tips back. */
+@Composable
+fun TipCard(id: String, text: String, modifier: Modifier = Modifier) {
+    val tips = LocalTips.current
+    if (id in tips.seen) return
+    HintCard(text, modifier, onClose = { tips.close(id) })
+}
+
+fun tipOpen(tips: Tips, id: String) = id !in tips.seen
+
+/** A soft card that tells the person what to do: a tip (with a close button) or a hint for an empty screen. */
+@Composable
+fun HintCard(text: String, modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
+    val tip = onClose != null
+    Card(
+        modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = (if (tip) Amber else Teal).copy(alpha = 0.16f)),
+    ) {
+        Row(
+            Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = if (tip) 4.dp else 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                if (tip) androidx.compose.material.icons.Icons.Outlined.Lightbulb else androidx.compose.material.icons.Icons.Outlined.Info,
+                null, Modifier.padding(top = 1.dp).size(22.dp), tint = if (tip) Color(0xFFD08A00) else Teal,
+            )
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            if (onClose != null) IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
+                Icon(androidx.compose.material.icons.Icons.Filled.Close, L("Close", "Zatvori"), Modifier.size(18.dp))
+            }
+        }
+    }
+}
 
 /** A small (i) button that explains a field in a dialog. */
 @Composable

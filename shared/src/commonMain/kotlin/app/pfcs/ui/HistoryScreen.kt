@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -145,6 +147,23 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
         }
         HorizontalDivider()
         LazyColumn(Modifier.fillMaxSize()) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Spacer(Modifier.height(4.dp))
+                    when {
+                        all.isEmpty() -> HintCard(L(
+                            "No entries yet. Tap “Add” at the bottom right to record your first income or expense.",
+                            "Još nemaš unosa. Dodirni „Dodaj“ dolje desno da uneseš prvi prihod ili trošak."))
+                        rows.isEmpty() -> HintCard(L(
+                            "No record matches the filters. Change them or choose “All”.",
+                            "Nijedan zapis ne odgovara filterima. Promijeni filtere ili izaberi „Sve“."))
+                        else -> TipCard("history", L(
+                            "Tap a record to edit, copy or void it. Use the filters above to choose the entry type and dates.",
+                            "Dodirni zapis da ga izmijeniš, kopiraš ili poništiš. Filtrima gore biraš tip unosa i datume."))
+                    }
+                    Spacer(Modifier.height(4.dp))
+                }
+            }
             items(rows, key = { it.id }) { r ->
                 Row(
                     Modifier.fillMaxWidth().clickable { selected = r.id }.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -179,7 +198,7 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
         AlertDialog(
             onDismissRequest = { selected = null },
             title = { Text(sel.id) },
-            text = { Text(pfcs.summary(sel.id).replace("  |  ", "\n") + if (sel.voided) "\n\nVoided" else "") },
+            text = { Text(pfcs.summary(sel.id).replace("  |  ", "\n") + if (sel.voided) "\n\n" + L("Voided", "Poništen") else "") },
             confirmButton = {
                 if (!sel.voided) {
                     TextButton(onClick = { selected = null; onEdit(sel.id) }) { Text(L("Edit", "Izmijeni")) }

@@ -132,7 +132,7 @@ object Help {
                 "2. „Postavke > Novac“: izaberi valutu prije prvog unosa. Poslije toga je zaključana.\n" +
                 "3. Dodirni „Dodaj“ da uneseš novac koji dolazi i odlazi.\n" +
                 "4. Budžet: isplaniraj mjesec ako želiš da porediš plan i stvarnost.\n" +
-                "5. Pregled: stanja računa, prihodi i troškovi mjeseca i u posljednjih 12 mjeseci.",
+                "5. Pregled: stanja računa, prihodi i troškovi mjeseca u posljednjih 12 mjeseci.",
         ),
         Topic(
             "Četiri tipa unosa",
@@ -190,11 +190,12 @@ object Help {
 }
 
 @Composable
-fun HelpScreen(modifier: Modifier = Modifier, onIntro: (() -> Unit)? = null) {
+fun HelpScreen(modifier: Modifier = Modifier, onIntro: (() -> Unit)? = null, onTips: (() -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf(0) }
     ScreenColumn(modifier) {
         Text(L("How Sojka works", "Kako Sojka radi"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         if (onIntro != null) androidx.compose.material3.OutlinedButton(onClick = onIntro) { Text(L("Show the intro again", "Ponovo prikaži uvod")) }
+        if (onTips != null) androidx.compose.material3.OutlinedButton(onClick = onTips) { Text(L("Show the tips again", "Ponovo prikaži savjete")) }
         Help.TOPICS.forEachIndexed { i, t ->
             SectionCard(null, Modifier.animateContentSize()) {
                 Row(Modifier.fillMaxWidth().clickable { open = if (open == i) -1 else i }, verticalAlignment = Alignment.CenterVertically) {

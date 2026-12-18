@@ -45,6 +45,8 @@ data class Prefs(
     /** Time of the last Google Drive backup (ISO 8601) and a fingerprint of the data it holds. */
     val lastCloudBackup: String? = null,
     val lastCloudHash: Int? = null,
+    /** Tips the person closed; each shows once at the top of its screen. */
+    val tipsSeen: Set<String> = emptySet(),
 ) {
     fun encode(): String = json.encodeToString(serializer(), this)
 

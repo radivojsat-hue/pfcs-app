@@ -124,5 +124,14 @@ class ScreenshotTest {
             }
         }
         shot(prefix + "9-help") { HelpScreen() }
+        // Empty screens, and the budget hint once its tip was closed.
+        val empty = Pfcs(InMemoryStore(), { LocalDateTime(2026, 1, 1, 9, 0) })
+        val e = empty.ledger.value
+        shot(prefix + "10-empty-dashboard") { DashboardScreen(e, jan, {}) }
+        shot(prefix + "10b-empty-history") { HistoryScreen(empty, e, it, {}) }
+        shot(prefix + "10c-empty-budget") {
+            androidx.compose.runtime.CompositionLocalProvider(LocalTips provides Tips(setOf("budget")) {}) { BudgetScreen(empty, e, it, YearMonth(2026, 2), {}) }
+        }
+        shot(prefix + "10d-history-no-match") { HistoryScreen(p, l, it, {}, filter = CategoryFilter("CAT-EXP-004", YearMonth(2026, 3))) }
     }
 }

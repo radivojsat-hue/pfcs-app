@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -183,6 +184,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
             }
         }
 
+        CompositionLocalProvider(LocalTips provides Tips(prefs.tipsSeen) { id -> updatePrefs { it.copy(tipsSeen = it.tipsSeen + id) } }) {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -237,13 +239,15 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                             modifier = m, prefs = prefs, copyFrom = if (copy) e.removePrefix(COPY) else null)
                     }
                     page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m, update = ::updatePrefs)
-                    page == Page.Help -> HelpScreen(m, onIntro = { page = null; intro = true })
+                    page == Page.Help -> HelpScreen(m, onIntro = { page = null; intro = true },
+                        onTips = { updatePrefs { it.copy(tipsSeen = emptySet()) }; page = null; tab = Tab.Dashboard })
                     tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m, onCategory = { historyFilter = CategoryFilter(it, period); tab = Tab.History })
                     tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m, onCopy = { entry = COPY + it }, filter = historyFilter)
                     tab == Tab.Budget -> BudgetScreen(pfcs, ledger, runner, period, { period = it }, m)
                     tab == Tab.Setup -> SetupScreen(pfcs, ledger, runner, platform, m)
                 }
             }
+        }
         }
         runner.Dialogs()
     }

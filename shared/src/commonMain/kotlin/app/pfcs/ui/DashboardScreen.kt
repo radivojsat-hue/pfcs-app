@@ -60,7 +60,17 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
     val planIncome = rows.filter { it.category.type == CategoryType.Income && it.planned != null }
     val planExpense = rows.filter { it.category.type == CategoryType.Expense && it.planned != null }
 
+    val empty = ledger.transactions.isEmpty() && ledger.transfers.isEmpty()
+
     ScreenColumn(modifier) {
+        if (empty) HintCard(L(
+            "No entries yet. Tap “Add” at the bottom right to record your first income or expense. " +
+                "Your balances, expenses by category and budget will show here.",
+            "Još nemaš unosa. Dodirni „Dodaj“ dolje desno da uneseš prvi prihod ili trošak. " +
+                "Ovdje ćeš onda vidjeti stanja, troškove po kategorijama i budžet."))
+        else TipCard("dashboard", L(
+            "Tap a category in the chart or in the budget to see its transactions. Change the month with the arrows.",
+            "Dodirni kategoriju u grafikonu ili u budžetu da vidiš njene transakcije. Mjesec mijenjaš strelicama."))
         MonthSelector(period, onPeriod)
 
         // Hero: total balance on a colour gradient.

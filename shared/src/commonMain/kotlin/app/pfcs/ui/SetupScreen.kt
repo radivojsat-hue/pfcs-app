@@ -53,6 +53,9 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
     val cur = ledger.settings.baseCurrency
 
     ScreenColumn(modifier) {
+        TipCard("accounts", L(
+            "Tap an account or a category to edit it. Use “Add account” and “Add category” for new ones.",
+            "Dodirni račun ili kategoriju za izmjenu. Nove dodaješ sa „Dodaj račun“ i „Dodaj kategoriju“."))
         SectionCard(L("ACCOUNTS", "RAČUNI")) {
             Reports.allBalances(ledger).forEach { b ->
                 Row(
