@@ -97,6 +97,8 @@ fun SetupScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, platform: Platform, 
             }
         }
 
+        RecurringSection(pfcs, ledger, runner)
+
         Text(L("Currency, backup and other options are in Settings (gear icon at the top).", "Valuta, rezervna kopija i ostale opcije su u Postavkama (zupčanik gore)."),
             style = MaterialTheme.typography.bodySmall)
     }

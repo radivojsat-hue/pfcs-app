@@ -61,6 +61,31 @@ data class AccountInput(
     val editId: String? = null,
 )
 
+data class RecurringInput(
+    val type: EntryType?,
+    val day: Int,
+    val amount: Long?,
+    val accountId: String?,
+    val toAccountId: String? = null,
+    val categoryId: String? = null,
+    val fee: Long? = null,
+    val payee: String = "",
+    val description: String = "",
+    val startDate: LocalDate,
+    /** The occurrence on this date was already entered (the entry that created the repeat). */
+    val doneOn: LocalDate? = null,
+    val editId: String? = null,
+)
+
+data class GoalInput(
+    val name: String,
+    val target: Long?,
+    val saved: Long? = null,
+    val accountId: String? = null,
+    val deadline: LocalDate? = null,
+    val editId: String? = null,
+)
+
 data class CategoryInput(
     val name: String,
     val type: CategoryType?,
@@ -83,6 +108,10 @@ interface LedgerStore {
     fun upsertBudget(b: BudgetEntry)
     fun deleteBudget(id: String)
     fun saveSettings(s: Settings)
+    fun upsertRecurring(r: Recurring)
+    fun deleteRecurring(id: String)
+    fun upsertGoal(g: Goal)
+    fun deleteGoal(id: String)
 }
 
 class InMemoryStore(private var data: Ledger? = null) : LedgerStore {
@@ -98,6 +127,10 @@ class InMemoryStore(private var data: Ledger? = null) : LedgerStore {
     override fun upsertBudget(b: BudgetEntry) = edit { l -> l.copy(budget = l.budget.upsert(b) { it.id }) }
     override fun deleteBudget(id: String) = edit { l -> l.copy(budget = l.budget.filterNot { it.id == id }) }
     override fun saveSettings(s: Settings) = edit { l -> l.copy(settings = s) }
+    override fun upsertRecurring(r: Recurring) = edit { l -> l.copy(recurring = l.recurring.upsert(r) { it.id }) }
+    override fun deleteRecurring(id: String) = edit { l -> l.copy(recurring = l.recurring.filterNot { it.id == id }) }
+    override fun upsertGoal(g: Goal) = edit { l -> l.copy(goals = l.goals.upsert(g) { it.id }) }
+    override fun deleteGoal(id: String) = edit { l -> l.copy(goals = l.goals.filterNot { it.id == id }) }
 }
 
 internal fun <T> List<T>.upsert(item: T, key: (T) -> String): List<T> {
@@ -663,6 +696,11 @@ class Pfcs(
         val a = l.account(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
         val used = l.transactions.count { it.accountId == a.id } +
             l.transfers.count { it.fromAccountId == a.id } + l.transfers.count { it.toAccountId == a.id }
+        val planned = l.recurring.count { it.accountId == a.id || it.toAccountId == a.id } + l.goals.count { it.accountId == a.id }
+        if (used == 0 && planned > 0) {
+            return Outcome.Rejected(L("${raw(a.name)} cannot be deleted: a recurring entry or a savings goal uses it.\nChange or delete those first.",
+                "${raw(a.name)} se ne može obrisati: koristi ga ponavljajući unos ili cilj štednje.\nPrvo njih izmijeni ili obriši."))
+        }
         if (used > 0) {
             return Outcome.Rejected(L("${raw(a.name)} cannot be deleted: it is used in $used transaction(s) or transfer(s), " +
                 "including voided ones.\nDeactivate it instead.",
@@ -723,7 +761,8 @@ class Pfcs(
     fun categoryUsage(id: String): Int =
         l.transactions.count { it.categoryId.equals(id, true) } +
             l.transfers.count { it.feeCategoryId.equals(id, true) } +
-            l.budget.count { it.categoryId.equals(id, true) }
+            l.budget.count { it.categoryId.equals(id, true) } +
+            l.recurring.count { it.categoryId.equals(id, true) }
 
     fun toggleCategoryActive(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
         val c = l.category(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
@@ -754,9 +793,9 @@ class Pfcs(
         val used = categoryUsage(c.id)
         if (used > 0) {
             return Outcome.Rejected(L("${raw(c.name)} cannot be deleted: it is used in $used record(s) (transactions, transfer " +
-                "fees or budgets, including voided ones).\nDeactivate it instead.",
-                "${raw(c.name)} se ne može obrisati: koristi se u ${srCount(used, "zapisu", "zapisa", "zapisa")} (transakcije, provizije " +
-                "ili budžeti, uključujući poništene).\nUmjesto toga je deaktiviraj."))
+                "fees, budgets or recurring entries, including voided ones).\nDeactivate it instead.",
+                "${raw(c.name)} se ne može obrisati: koristi se u ${srCount(used, "zapisu", "zapisa", "zapisa")} (transakcije, provizije, " +
+                "budžeti ili ponavljajući unosi, uključujući poništene).\nUmjesto toga je deaktiviraj."))
         }
         if (Confirm.Delete !in confirmed) {
             return Outcome.Ask(Confirm.Delete, L("Delete category", "Obriši kategoriju"),
@@ -764,6 +803,166 @@ class Pfcs(
         }
         commit { store.deleteCategory(c.id) }
         return Outcome.Done(c.id, L("${raw(c.name)} deleted.", "${raw(c.name)} obrisana."))
+    }
+
+    // ------------------------------------------------------------------
+    // Recurring entries (app only)
+    // ------------------------------------------------------------------
+
+    /** The next occurrence of [r] that was neither entered nor skipped. */
+    fun nextOccurrence(r: Recurring): LocalDate {
+        var ym = YearMonth.of(r.lastDone ?: r.startDate)
+        while (true) {
+            val d = ym.day(r.day)
+            if (d >= r.startDate && (r.lastDone == null || d > r.lastDone)) return d
+            ym = ym.next()
+        }
+    }
+
+    /** Active recurring entries whose next occurrence is today or earlier, oldest first. */
+    fun dueRecurring(today: LocalDate): List<Pair<Recurring, LocalDate>> =
+        l.recurring.filter { it.isActive }.map { it to nextOccurrence(it) }.filter { it.second <= today }
+            .sortedWith(compareBy<Pair<Recurring, LocalDate>> { it.second }.thenBy { it.first.id })
+
+    /** What the entry form or a quick save uses for one occurrence. */
+    fun recurringInput(r: Recurring, date: LocalDate) = EntryInput(
+        type = r.type, date = date, amount = r.amount, accountId = r.accountId, toAccountId = r.toAccountId,
+        categoryId = r.categoryId, fee = r.fee, payee = r.payee, description = r.description,
+    )
+
+    /** Short name of a recurring entry: payee, description or category. */
+    fun recurringTitle(r: Recurring): String = r.payee.ifBlank { r.description }.ifBlank {
+        if (r.type == EntryType.Transfer) "${accountName(r.accountId)} → ${accountName(r.toAccountId ?: "")}"
+        else l.category(r.categoryId)?.name ?: r.type.label()
+    }
+
+    /** Saves the occurrence as an entry, as it is, and marks it done. */
+    fun enterRecurring(id: String, date: LocalDate, confirmed: Set<Confirm> = emptySet()): Outcome {
+        val r = l.recurring(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
+        val result = saveEntry(recurringInput(r, date), confirmed)
+        if (result is Outcome.Done) markRecurringDone(r.id, date)
+        return result
+    }
+
+    /** The occurrence was entered through the form (maybe with another amount). */
+    fun markRecurringDone(id: String, date: LocalDate) {
+        val r = l.recurring(id) ?: return
+        if (r.lastDone != null && r.lastDone >= date) return
+        commit { store.upsertRecurring(r.copy(lastDone = date, updatedAt = now())) }
+    }
+
+    fun skipRecurring(id: String, date: LocalDate): Outcome {
+        val r = l.recurring(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
+        markRecurringDone(r.id, date)
+        return Outcome.Done(r.id, L("Skipped this time: ", "Preskočeno ovaj put: ") + raw(recurringTitle(r)) + " (${Fmt.date(date)}).")
+    }
+
+    /**
+     * Adds or changes a recurring entry. The same checks as a normal entry apply to its accounts and categories.
+     * A new one starts at [RecurringInput.startDate]; with [RecurringInput.doneOn] that day's occurrence counts as entered.
+     */
+    fun saveRecurring(input: RecurringInput): Outcome {
+        val type = input.type?.takeIf { it != EntryType.Refund }
+            ?: return Outcome.Rejected(L("Choose Income, Expense or Transfer.", "Izaberi prihod, trošak ili prenos."), Field.Type)
+        if (input.day !in 1..31) return Outcome.Rejected(L("Enter the day of the month, from 1 to 31.", "Unesi dan u mjesecu, od 1 do 31."), Field.Date)
+        val amount = input.amount?.takeIf { it > 0 }
+            ?: return Outcome.Rejected(L("Enter the amount (greater than zero).", "Unesi iznos (veći od nule)."), Field.Amount)
+        val fee = input.fee ?: 0
+        if (fee < 0) return Outcome.Rejected(L("Enter the transfer fee as 0 or more, or leave it empty if there is no fee.", "Unesi proviziju kao 0 ili više, ili ostavi prazno ako je nema."), Field.Fee)
+        val account = l.account(input.accountId)?.takeIf { it.isActive }
+            ?: return Outcome.Rejected(L("Select an active account.", "Izaberi aktivan račun."), Field.Account)
+        var to: Account? = null
+        var category: String? = input.categoryId?.ifEmpty { null }
+        if (type == EntryType.Transfer) {
+            to = l.account(input.toAccountId)?.takeIf { it.isActive }
+                ?: return Outcome.Rejected(L("Select the account that receives the money (To account).", "Izaberi račun koji prima novac (Na račun)."), Field.ToAccount)
+            if (to.id == account.id) return Outcome.Rejected(L("From account and To account must be different.", "Računi Sa i Na moraju biti različiti."), Field.ToAccount)
+            if (fee == 0L) category = null
+            if (category != null && l.category(category)?.type != CategoryType.Expense) category = null
+        } else {
+            val want = if (type == EntryType.Income) CategoryType.Income else CategoryType.Expense
+            val c = l.category(category)?.takeIf { it.isActive && it.type == want }
+                ?: return Outcome.Rejected(if (want == CategoryType.Income) L("Select an Income category.", "Izaberi kategoriju prihoda.")
+                    else L("Select an Expense category.", "Izaberi kategoriju troška."), Field.Category)
+            category = c.id
+        }
+        val editId = input.editId?.ifEmpty { null }
+        val old = editId?.let { l.recurring(it) ?: return Outcome.Rejected(L("$it was not found.", "$it nije pronađen.")) }
+        val record = Recurring(
+            id = old?.id ?: nextId(l.recurring.map { it.id }, "RC-", 3),
+            type = old?.type ?: type, day = input.day, amount = amount, accountId = account.id, toAccountId = to?.id,
+            categoryId = category, fee = if (type == EntryType.Transfer) fee else 0,
+            payee = input.payee.trim(), description = input.description.trim(),
+            startDate = old?.startDate ?: input.startDate, lastDone = old?.lastDone ?: input.doneOn,
+            isActive = old?.isActive ?: true, createdAt = old?.createdAt ?: now(), updatedAt = now(),
+        )
+        commit { store.upsertRecurring(record) }
+        val next = Fmt.date(nextOccurrence(record))
+        return Outcome.Done(record.id, if (old == null) L("Repeats every month. Next: $next.", "Ponavlja se svaki mjesec. Sljedeći put: $next.")
+            else L("Recurring entry updated. Next: $next.", "Ponavljajući unos izmijenjen. Sljedeći put: $next."))
+    }
+
+    /** Pauses or resumes; resuming does not bring back the months that passed in between. */
+    fun toggleRecurring(id: String, today: LocalDate): Outcome {
+        val r = l.recurring(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
+        val resumed = r.copy(isActive = true, startDate = maxOf(r.startDate, today), updatedAt = now())
+        commit { store.upsertRecurring(if (r.isActive) r.copy(isActive = false, updatedAt = now()) else resumed) }
+        return Outcome.Done(r.id, if (r.isActive) L("Paused: ", "Pauzirano: ") + raw(recurringTitle(r)) + "."
+            else L("Resumed. Next: ", "Ponovo aktivno. Sljedeći put: ") + Fmt.date(nextOccurrence(resumed)) + ".")
+    }
+
+    fun deleteRecurring(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
+        val r = l.recurring(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
+        if (Confirm.Delete !in confirmed) {
+            return Outcome.Ask(Confirm.Delete, L("Delete recurring entry", "Obriši ponavljajući unos"),
+                L("Stop repeating ${raw(recurringTitle(r))}?\nEntries that were already saved stay.", "Prestati sa ponavljanjem: ${raw(recurringTitle(r))}?\nVeć sačuvani unosi ostaju."))
+        }
+        commit { store.deleteRecurring(r.id) }
+        return Outcome.Done(r.id, L("Recurring entry deleted.", "Ponavljajući unos obrisan."))
+    }
+
+    // ------------------------------------------------------------------
+    // Savings goals (app only)
+    // ------------------------------------------------------------------
+
+    fun saveGoal(input: GoalInput): Outcome {
+        val name = input.name.trim()
+        if (name.isEmpty()) return Outcome.Rejected(L("Enter a name for the goal, for example Holiday.", "Unesi naziv cilja, npr. More."), Field.Name)
+        val target = input.target?.takeIf { it > 0 }
+            ?: return Outcome.Rejected(L("Enter the target amount (greater than zero).", "Unesi ciljani iznos (veći od nule)."), Field.Amount)
+        val saved = input.saved ?: 0
+        if (saved < 0) return Outcome.Rejected(L("The saved amount cannot be below zero.", "Skupljeni iznos ne može biti ispod nule."), Field.OpeningBalance)
+        val accountId = input.accountId?.ifEmpty { null }
+        if (accountId != null && l.account(accountId) == null) return Outcome.Rejected(L("$accountId was not found.", "$accountId nije pronađen."), Field.Account)
+        val editId = input.editId?.ifEmpty { null }
+        val old = editId?.let { l.goal(it) ?: return Outcome.Rejected(L("$it was not found.", "$it nije pronađen.")) }
+        val record = Goal(old?.id ?: nextId(l.goals.map { it.id }, "GL-", 3), name, target, if (accountId == null) saved else 0,
+            accountId, input.deadline, old?.createdAt ?: now(), now())
+        commit { store.upsertGoal(record) }
+        return Outcome.Done(record.id, if (old == null) L("Goal added: ", "Cilj dodat: ") + raw(name) + "." else L("Goal updated: ", "Cilj izmijenjen: ") + raw(name) + ".")
+    }
+
+    /** Puts money aside for a goal (or takes it back with a negative amount). Only for goals without an account. */
+    fun addToGoal(id: String, amount: Long?): Outcome {
+        val g = l.goal(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
+        if (g.accountId != null) return Outcome.Rejected(L("This goal follows the balance of ${raw(accountName(g.accountId))}.", "Ovaj cilj prati stanje računa ${raw(accountName(g.accountId))}."))
+        val a = amount?.takeIf { it != 0L } ?: return Outcome.Rejected(L("Enter the amount.", "Unesi iznos."), Field.Amount)
+        if (g.saved + a < 0) return Outcome.Rejected(L("You can take back at most ${Fmt.money(g.saved)}$cur.", "Možeš uzeti najviše ${Fmt.money(g.saved)}$cur."), Field.Amount)
+        val next = g.copy(saved = g.saved + a, updatedAt = now())
+        commit { store.upsertGoal(next) }
+        val done = next.saved >= next.target && g.saved < g.target
+        return Outcome.Done(g.id, if (done) L("Goal reached: ${raw(g.name)}! Well done.", "Cilj ostvaren: ${raw(g.name)}! Bravo.")
+            else L("${raw(g.name)}: ${Fmt.money(next.saved)} of ${Fmt.money(next.target)}$cur.", "${raw(g.name)}: ${Fmt.money(next.saved)} od ${Fmt.money(next.target)}$cur."))
+    }
+
+    fun deleteGoal(id: String, confirmed: Set<Confirm> = emptySet()): Outcome {
+        val g = l.goal(id) ?: return Outcome.Rejected(L("$id was not found.", "$id nije pronađen."))
+        if (Confirm.Delete !in confirmed) {
+            return Outcome.Ask(Confirm.Delete, L("Delete goal", "Obriši cilj"),
+                L("Delete the goal ${raw(g.name)}?\nYour accounts and entries do not change.", "Obrisati cilj ${raw(g.name)}?\nRačuni i unosi se ne mijenjaju."))
+        }
+        commit { store.deleteGoal(g.id) }
+        return Outcome.Done(g.id, L("Goal deleted.", "Cilj obrisan."))
     }
 
     // ------------------------------------------------------------------

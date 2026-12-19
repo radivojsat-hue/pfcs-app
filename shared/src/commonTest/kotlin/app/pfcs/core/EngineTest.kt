@@ -465,3 +465,99 @@ class AllocationTest {
         assertEquals(300000, a.income); assertEquals(true, a.incomeFromPlan); assertEquals(180000, a.remaining)
     }
 }
+
+class PlansTest {
+    private val now = LocalDateTime(2026, 1, 1, 9, 0)
+    private fun d(day: Int, month: Int = 1, year: Int = 2026) = LocalDate(year, month, day)
+    private fun Outcome.done() = assertIs<Outcome.Done>(this, (this as? Outcome.Rejected)?.message ?: toString())
+
+    private fun rent(p: Pfcs, day: Int = 31, start: LocalDate = d(1), doneOn: LocalDate? = null) =
+        p.saveRecurring(RecurringInput(EntryType.Expense, day, 45000, "ACC-001", categoryId = "CAT-EXP-001", payee = "Stan",
+            startDate = start, doneOn = doneOn)).done().id
+
+    @Test fun recurringOccurrencesUseTheMonthsLastDay() {
+        val p = Pfcs(InMemoryStore(), { now })
+        val id = rent(p)
+        val r = p.ledger.value.recurring(id)!!
+        assertEquals(d(31), p.nextOccurrence(r))
+        assertTrue(p.dueRecurring(d(30)).isEmpty())
+        assertEquals(listOf(id to d(31)), p.dueRecurring(d(31)).map { it.first.id to it.second })
+        p.enterRecurring(id, d(31)).done()
+        assertEquals(1, p.ledger.value.transactions.size)
+        assertEquals(45000, p.ledger.value.transactions.single().amount)
+        // February has 28 days in 2026
+        assertEquals(d(28, 2), p.nextOccurrence(p.ledger.value.recurring(id)!!))
+        p.skipRecurring(id, d(28, 2)).done()
+        assertEquals(d(31, 3), p.nextOccurrence(p.ledger.value.recurring(id)!!))
+        assertEquals(1, p.ledger.value.transactions.size)
+    }
+
+    @Test fun recurringFromAnEntryStartsNextMonth() {
+        val p = Pfcs(InMemoryStore(), { now })
+        val id = rent(p, day = 5, start = d(5), doneOn = d(5))
+        assertTrue(p.dueRecurring(d(20)).isEmpty())
+        assertEquals(d(5, 2), p.dueRecurring(d(6, 2)).single().second)
+        // Months not opened in the app come one at a time, oldest first.
+        assertEquals(d(5, 2), p.dueRecurring(d(10, 4)).single().second)
+        p.markRecurringDone(id, d(5, 2))
+        assertEquals(d(5, 3), p.dueRecurring(d(10, 4)).single().second)
+    }
+
+    @Test fun recurringChecksAndPause() {
+        val p = Pfcs(InMemoryStore(), { now })
+        assertIs<Outcome.Rejected>(p.saveRecurring(RecurringInput(EntryType.Expense, 5, 100, "ACC-001", categoryId = "CAT-INC-001", startDate = d(1))))
+        assertIs<Outcome.Rejected>(p.saveRecurring(RecurringInput(EntryType.Expense, 32, 100, "ACC-001", categoryId = "CAT-EXP-001", startDate = d(1))))
+        assertIs<Outcome.Rejected>(p.saveRecurring(RecurringInput(EntryType.Transfer, 5, 100, "ACC-001", "ACC-001", startDate = d(1))))
+        val tr = p.saveRecurring(RecurringInput(EntryType.Transfer, 10, 20000, "ACC-001", "ACC-003", startDate = d(1))).done().id
+        p.toggleRecurring(tr, d(2)).done()
+        assertTrue(p.dueRecurring(d(1, 3)).isEmpty())
+        // Resuming does not bring back the months in between.
+        p.toggleRecurring(tr, d(20, 3)).done()
+        assertEquals(d(10, 4), p.dueRecurring(d(10, 4)).single().second)
+        p.enterRecurring(tr, d(10, 4)).done()
+        assertEquals(1, p.ledger.value.transfers.size)
+        // An account used by a recurring entry cannot be deleted
+        val acc = p.saveAccount(AccountInput("Extra", "Bank", 0, d(1))).done().id
+        p.saveRecurring(RecurringInput(EntryType.Income, 1, 100, acc, categoryId = "CAT-INC-001", startDate = d(1))).done()
+        assertIs<Outcome.Rejected>(p.deleteAccount(acc, setOf(Confirm.Delete)))
+        assertIs<Outcome.Ask>(p.deleteRecurring(tr))
+        p.deleteRecurring(tr, setOf(Confirm.Delete)).done()
+        assertEquals(1, p.ledger.value.recurring.size)
+    }
+
+    @Test fun goals() {
+        val p = Pfcs(InMemoryStore(), { now })
+        assertIs<Outcome.Rejected>(p.saveGoal(GoalInput("", 1000)))
+        val sea = p.saveGoal(GoalInput("More", 150000, deadline = d(31, 7))).done().id
+        p.addToGoal(sea, 30000).done()
+        val g = p.ledger.value.goal(sea)!!
+        assertEquals(30000, Reports.goalProgress(p.ledger.value, g))
+        // Jan..Jul = 7 months for 1200 EUR left
+        assertEquals(17143, Reports.goalMonthly(p.ledger.value, g, d(19)))
+        assertIs<Outcome.Rejected>(p.addToGoal(sea, -40000))
+        // A goal that follows an account
+        val car = p.saveGoal(GoalInput("Auto", 500000, accountId = "ACC-003")).done().id
+        p.saveEntry(EntryInput(EntryType.Transfer, d(5), 100000, "ACC-001", "ACC-003")).let { assertIs<Outcome.Done>(it) }
+        assertEquals(100000, Reports.goalProgress(p.ledger.value, p.ledger.value.goal(car)!!))
+        assertIs<Outcome.Rejected>(p.addToGoal(car, 100))
+        p.deleteGoal(car, setOf(Confirm.Delete)).done()
+        assertEquals(listOf(sea), p.ledger.value.goals.map { it.id })
+        // in the backup
+        val back = Backup.decode(Backup.encode(p.ledger.value))
+        assertEquals(p.ledger.value.goals, back.goals)
+        assertTrue(Backup.validate(back).isEmpty())
+        // an old backup without the new lists still loads
+        val old = Backup.encode(p.ledger.value.copy(goals = emptyList())).replace("\"goals\": [],", "").replace("\"recurring\": [],", "")
+        assertEquals(emptyList(), Backup.decode(old).goals)
+    }
+
+    @Test fun payeeHintsAndSearch() {
+        val p = Pfcs(InMemoryStore(), { now })
+        p.saveEntry(EntryInput(EntryType.Expense, d(3), 2000, "ACC-001", categoryId = "CAT-EXP-008", payee = "Konzum")).let { assertIs<Outcome.Done>(it) }
+        p.saveEntry(EntryInput(EntryType.Expense, d(4), 2350, "ACC-001", categoryId = "CAT-EXP-004", payee = "konzum ", notes = "mlijeko")).let { assertIs<Outcome.Done>(it) }
+        p.saveEntry(EntryInput(EntryType.Income, d(4), 100000, "ACC-001", categoryId = "CAT-INC-001", payee = "Firma")).let { assertIs<Outcome.Done>(it) }
+        val hints = Reports.payeeHints(p.ledger.value, EntryType.Expense)
+        assertEquals(listOf(PayeeHint("konzum", "CAT-EXP-004")), hints)
+        assertEquals(listOf("Firma"), Reports.payeeHints(p.ledger.value, EntryType.Income).map { it.name })
+    }
+}

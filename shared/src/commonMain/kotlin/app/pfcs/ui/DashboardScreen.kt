@@ -49,7 +49,12 @@ import kotlin.math.roundToInt
 
 /** DASHBOARD: the chosen month at a glance. */
 @Composable
-fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> Unit, modifier: Modifier = Modifier, onCategory: (String) -> Unit = {}) {
+fun DashboardScreen(
+    ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> Unit, modifier: Modifier = Modifier, onCategory: (String) -> Unit = {},
+    /** With these, the Dashboard also shows due recurring entries and savings goals. */
+    pfcs: app.pfcs.core.Pfcs? = null, runner: Runner? = null, today: kotlinx.datetime.LocalDate = today(),
+    onRecurring: (String, kotlinx.datetime.LocalDate) -> Unit = { _, _ -> },
+) {
     val cur = ledger.settings.baseCurrency
     val s = Reports.monthSummary(ledger, period)
     val balances = Reports.allBalances(ledger)
@@ -71,6 +76,7 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
         else TipCard("dashboard", L(
             "Tap a category in the chart or in the budget to see its transactions. Change the month with the arrows.",
             "Dodirni kategoriju u grafikonu ili u budžetu da vidiš njene transakcije. Mjesec mijenjaš strelicama."))
+        if (pfcs != null && runner != null) DueCard(pfcs, ledger, runner, today, onRecurring)
         MonthSelector(period, onPeriod)
 
         // Hero: total balance on a colour gradient.
@@ -122,6 +128,8 @@ fun DashboardScreen(ledger: Ledger, period: YearMonth, onPeriod: (YearMonth) -> 
                 }
             }
         }
+
+        if (pfcs != null && runner != null) GoalsCard(pfcs, ledger, runner, today)
 
         SectionCard(L("BUDGET", "BUDŽET") + " · ${period.toString().uppercase()}", accent = Amber) {
             val budgeted = rows.filter { it.category.type == CategoryType.Expense && (it.planned != null || it.actual != 0L) }

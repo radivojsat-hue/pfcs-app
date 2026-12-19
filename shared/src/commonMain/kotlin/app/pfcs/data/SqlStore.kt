@@ -5,7 +5,10 @@ import app.pfcs.core.Account
 import app.pfcs.core.BudgetEntry
 import app.pfcs.core.Category
 import app.pfcs.core.CategoryType
+import app.pfcs.core.EntryType
+import app.pfcs.core.Goal
 import app.pfcs.core.Ledger
+import app.pfcs.core.Recurring
 import app.pfcs.core.LedgerStore
 import app.pfcs.core.Settings
 import app.pfcs.core.Transaction
@@ -17,6 +20,8 @@ import kotlinx.datetime.LocalDateTime
 import app.pfcs.db.Account as AccountRow
 import app.pfcs.db.Budget as BudgetRow
 import app.pfcs.db.Category as CategoryRow
+import app.pfcs.db.Goal as GoalRow
+import app.pfcs.db.Recurring as RecurringRow
 import app.pfcs.db.Transfer as TransferRow
 import app.pfcs.db.Tx as TxRow
 
@@ -38,16 +43,21 @@ class SqlStore(driver: SqlDriver) : LedgerStore {
                 baseCurrency = settings["BaseCurrency"] ?: "EUR",
                 transferFeeCategoryId = settings["TransferFeeCategoryID"] ?: "CAT-EXP-019",
             ),
+            recurring = q.allRecurring().executeAsList().map { it.toModel() },
+            goals = q.allGoals().executeAsList().map { it.toModel() },
         )
     }
 
     override fun replaceAll(ledger: Ledger) = db.transaction {
         q.clearAccounts(); q.clearCategories(); q.clearTx(); q.clearTransfers(); q.clearBudget(); q.clearSettings()
+        q.clearRecurring(); q.clearGoals()
         ledger.accounts.forEach { q.upsertAccount(it.toRow()) }
         ledger.categories.forEach { q.upsertCategory(it.toRow()) }
         ledger.transactions.forEach { q.upsertTx(it.toRow()) }
         ledger.transfers.forEach { q.upsertTransfer(it.toRow()) }
         ledger.budget.forEach { q.upsertBudget(it.toRow()) }
+        ledger.recurring.forEach { q.upsertRecurring(it.toRow()) }
+        ledger.goals.forEach { q.upsertGoal(it.toRow()) }
         writeSettings(ledger.settings)
     }
 
@@ -60,6 +70,10 @@ class SqlStore(driver: SqlDriver) : LedgerStore {
     override fun upsertBudget(b: BudgetEntry) = q.upsertBudget(b.toRow())
     override fun deleteBudget(id: String) = q.deleteBudget(id)
     override fun saveSettings(s: Settings) = db.transaction { writeSettings(s) }
+    override fun upsertRecurring(r: Recurring) = q.upsertRecurring(r.toRow())
+    override fun deleteRecurring(id: String) = q.deleteRecurring(id)
+    override fun upsertGoal(g: Goal) = q.upsertGoal(g.toRow())
+    override fun deleteGoal(id: String) = q.deleteGoal(id)
 
     private fun writeSettings(s: Settings) {
         q.upsertSetting("BaseCurrency", s.baseCurrency)
@@ -94,3 +108,11 @@ private fun BudgetEntry.toRow() = BudgetRow(id, year.toLong(), month.toLong(), c
     createdAt.toString(), updatedAt.toString())
 private fun BudgetRow.toModel() = BudgetEntry(id, year.toInt(), month.toInt(), category_id, planned, notes,
     ts(created_at), ts(updated_at))
+
+private fun Recurring.toRow() = RecurringRow(id, type.name, day.toLong(), amount, accountId, toAccountId, categoryId, fee,
+    payee, description, startDate.toString(), lastDone?.toString(), isActive.int(), createdAt.toString(), updatedAt.toString())
+private fun RecurringRow.toModel() = Recurring(id, EntryType.valueOf(type), day.toInt(), amount, account_id, to_account_id, category_id, fee,
+    payee, description, d(start_date), last_done?.let(::d), is_active != 0L, ts(created_at), ts(updated_at))
+
+private fun Goal.toRow() = GoalRow(id, name, target, saved, accountId, deadline?.toString(), createdAt.toString(), updatedAt.toString())
+private fun GoalRow.toModel() = Goal(id, name, target, saved, account_id, deadline?.let(::d), ts(created_at), ts(updated_at))

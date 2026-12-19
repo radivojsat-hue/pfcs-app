@@ -1,6 +1,7 @@
 package app.pfcs.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,10 +13,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,6 +36,8 @@ import app.pfcs.core.Parse
 import app.pfcs.core.Pfcs
 import app.pfcs.core.Prefs
 import app.pfcs.core.Reports
+import app.pfcs.core.RecurringInput
+import kotlinx.datetime.LocalDate
 
 /** The TRANSACTIONS entry form: type tiles, then the fields that type needs. */
 @Composable
@@ -40,29 +45,33 @@ fun EntryScreen(
     pfcs: Pfcs, ledger: Ledger, runner: Runner, editId: String?, onClose: () -> Unit, modifier: Modifier = Modifier,
     prefs: Prefs = Prefs(),
     copyFrom: String? = null,
+    /** A due recurring entry (ID and date) opened to change it before it is entered. */
+    fromRecurring: Pair<String, LocalDate>? = null,
 ) {
     // A copy starts from another record's values, dated today, and saves as a new record.
     val src = editId ?: copyFrom
     val tx = ledger.transaction(src)
     val tr = ledger.transfer(src)
+    val rec = fromRecurring?.let { ledger.recurring(it.first) }
     val cur = ledger.settings.baseCurrency
 
-    var type by rememberSaveable { mutableStateOf(tx?.let { EntryType.valueOf(it.type.name) } ?: if (tr != null) EntryType.Transfer else prefs.defaultEntryType) }
-    var date by rememberSaveable { mutableStateOf((if (copyFrom != null) today() else tx?.date ?: tr?.date ?: today()).text()) }
-    var amount by rememberSaveable { mutableStateOf((tx?.amount ?: tr?.amount)?.let { Fmt.amountInput(it) } ?: "") }
+    var type by rememberSaveable { mutableStateOf(rec?.type ?: tx?.let { EntryType.valueOf(it.type.name) } ?: if (tr != null) EntryType.Transfer else prefs.defaultEntryType) }
+    var date by rememberSaveable { mutableStateOf((fromRecurring?.second ?: if (copyFrom != null) today() else tx?.date ?: tr?.date ?: today()).text()) }
+    var amount by rememberSaveable { mutableStateOf((rec?.amount ?: tx?.amount ?: tr?.amount)?.let { Fmt.amountInput(it) } ?: "") }
     var account by rememberSaveable {
         mutableStateOf(
-            tx?.accountId ?: tr?.fromAccountId
+            rec?.accountId ?: tx?.accountId ?: tr?.fromAccountId
                 ?: ledger.account(prefs.defaultAccountId)?.takeIf { it.isActive }?.id
                 ?: ledger.accounts.firstOrNull { it.isActive }?.id,
         )
     }
-    var toAccount by rememberSaveable { mutableStateOf(tr?.toAccountId) }
-    var category by rememberSaveable { mutableStateOf(tx?.categoryId ?: tr?.feeCategoryId) }
+    var toAccount by rememberSaveable { mutableStateOf(rec?.toAccountId ?: tr?.toAccountId) }
+    var category by rememberSaveable { mutableStateOf(rec?.categoryId ?: tx?.categoryId ?: tr?.feeCategoryId) }
     var related by rememberSaveable { mutableStateOf(tx?.relatedId) }
-    var fee by rememberSaveable { mutableStateOf(tr?.fee?.takeIf { it > 0 }?.let { Fmt.amountInput(it) } ?: "") }
-    var payee by rememberSaveable { mutableStateOf(tx?.payee ?: tr?.payee ?: "") }
-    var descr by rememberSaveable { mutableStateOf(tx?.description ?: tr?.description ?: "") }
+    var fee by rememberSaveable { mutableStateOf((rec?.fee ?: tr?.fee)?.takeIf { it > 0 }?.let { Fmt.amountInput(it) } ?: "") }
+    var payee by rememberSaveable { mutableStateOf(rec?.payee ?: tx?.payee ?: tr?.payee ?: "") }
+    var descr by rememberSaveable { mutableStateOf(rec?.description ?: tx?.description ?: tr?.description ?: "") }
+    var repeat by rememberSaveable { mutableStateOf(false) }
     var notes by rememberSaveable { mutableStateOf(tx?.notes ?: tr?.notes ?: "") }
 
     // Accounts: active ones, plus the one already on the record being edited.
@@ -79,7 +88,7 @@ fun EntryScreen(
     }
 
     ScreenColumn(modifier) {
-        if (editId == null) TipCard("entry", L(
+        if (editId == null && rec == null) TipCard("entry", L(
             "Choose the type at the top: income, expense, refund or transfer. An (i) next to a field explains it.",
             "Izaberi tip na vrhu: prihod, trošak, povrat ili prenos. Ikonica (i) pored polja objašnjava to polje."))
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -127,9 +136,30 @@ fun EntryScreen(
             }
         }
 
-        OutlinedTextField(payee, { payee = it }, label = { Text(L("Payee", "Primalac")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        val hints = remember(ledger, type) { Reports.payeeHints(ledger, if (type == EntryType.Refund) EntryType.Expense else type) }
+        PayeeField(payee, { payee = it }, hints, { h ->
+            payee = h.name
+            // The category used last time for this payee, if it fits this entry.
+            if (type != EntryType.Transfer && (type != EntryType.Refund || related == null) && categories.any { it.id == h.categoryId }) category = h.categoryId
+        })
         OutlinedTextField(descr, { descr = it }, label = { Text(L("Description", "Opis")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(notes, { notes = it }, label = { Text(L("Notes", "Napomena")) }, modifier = Modifier.fillMaxWidth())
+
+        if (editId == null && rec == null && type != EntryType.Refund) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(L("Repeat every month", "Ponavljaj svaki mjesec"), fontWeight = FontWeight.SemiBold)
+                    val d = Parse.date(date)?.dayOfMonth
+                    Text(if (d == null) L("Sojka offers it again every month.", "Sojka će ga nuditi svaki mjesec.")
+                        else L("Sojka offers it again on day $d of each month.", "Sojka će ga nuditi svakog $d. u mjesecu."),
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(repeat, { repeat = it })
+            }
+        } else if (rec != null) {
+            Text(L("Recurring entry: ", "Ponavljajući unos: ") + pfcs.recurringTitle(rec) + ". " +
+                L("Saving enters this month's occurrence.", "Čuvanjem se unosi za ovaj mjesec."), style = MaterialTheme.typography.bodySmall)
+        }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onClose, modifier = Modifier.weight(1f).height(52.dp)) { Text(L("Cancel", "Otkaži")) }
@@ -141,7 +171,17 @@ fun EntryScreen(
                         fee = if (fee.isBlank()) 0 else Parse.amount(fee) ?: -1,
                         payee = payee, description = descr, notes = notes, editId = editId,
                     )
-                    runner.run({ pfcs.saveEntry(input, it) }) { onClose() }
+                    runner.run({ pfcs.saveEntry(input, it) }) {
+                        val d = input.date
+                        if (fromRecurring != null) pfcs.markRecurringDone(fromRecurring.first, fromRecurring.second)
+                        if (repeat && d != null && editId == null && rec == null && type != EntryType.Refund) {
+                            runner.run({
+                                pfcs.saveRecurring(RecurringInput(type, d.dayOfMonth, input.amount, account, toAccount, category, input.fee,
+                                    payee, descr, startDate = d, doneOn = d))
+                            })
+                        }
+                        onClose()
+                    }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = typeColor(type)),
                 modifier = Modifier.weight(2f).height(52.dp),

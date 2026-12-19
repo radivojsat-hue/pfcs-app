@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import app.pfcs.core.Fmt
 import app.pfcs.core.I18n
 import app.pfcs.core.L
 import app.pfcs.core.Lang
@@ -90,7 +91,27 @@ object Help {
                 "An expense with active refunds can be voided only after its refunds.\n\n" +
                 "“Restore”: count a voided record again. Show “Voided” to list them.",
         ),
+        Topic(
+            "Search and quicker entry",
+            "Search in “Transactions” finds records by payee, description, notes, category, account or amount, for example ${Fmt.amountInput(2350)}.\n\n" +
+                "When you type a payee in a new entry, Sojka suggests payees you used before. Picking one also fills in the category used for it last time.",
+        ),
         Topic("Budget", BUDGET),
+        Topic(
+            "Recurring entries",
+            "For rent, salary, subscriptions and other amounts that come every month.\n\n" +
+                "When you save a new entry, switch on “Repeat every month”, or add one in “Accounts” > “Recurring entries”.\n\n" +
+                "When its day comes, it appears on the Dashboard under “Due for entry”. “Enter” saves it as it is. " +
+                "Tap it for “Skip” (nothing is entered this month) or “Change first” (for example when the bill is different). Nothing is saved without your tap.\n\n" +
+                "Tap a recurring entry in “Accounts” to change, pause or delete it. Entries already saved stay.",
+        ),
+        Topic(
+            "Savings goals",
+            "On the Dashboard, under “Savings goals”, tap “New goal”: a name, the target amount and, if you like, a deadline.\n\n" +
+                "If you keep a separate account for the goal (for example savings), choose it under “Follow an account”: progress is then that account's balance. " +
+                "Otherwise add what you put aside with “Put money aside”; your accounts do not change.\n\n" +
+                "With a deadline, Sojka shows how much to put aside each month.",
+        ),
         Topic(
             "Dashboard",
             "Choose the month with the arrows.\n\n" +
@@ -153,7 +174,27 @@ object Help {
                 "Trošak sa aktivnim povratima može se poništiti tek kada se ponište povrati.\n\n" +
                 "„Vrati“: ponovo računaj poništen zapis. Izaberi „Poništeni“ da ih vidiš.",
         ),
+        Topic(
+            "Pretraga i brži unos",
+            "Pretraga u „Transakcijama“ nalazi zapise po primaocu, opisu, napomeni, kategoriji, računu ili iznosu, npr. ${Fmt.amountInput(2350)}.\n\n" +
+                "Kad u novom unosu kucaš primaoca, Sojka predlaže ranije primaoce. Kad izabereš jednog, popuni se i kategorija korištena zadnji put.",
+        ),
         Topic("Budžet", BUDGET),
+        Topic(
+            "Ponavljajući unosi",
+            "Za kiriju, platu, pretplate i druge iznose koji dolaze svaki mjesec.\n\n" +
+                "Kad čuvaš novi unos, uključi „Ponavljaj svaki mjesec“, ili ga dodaj u „Računi“ > „Ponavljajući unosi“.\n\n" +
+                "Kad dođe njegov dan, pojavi se na Pregledu pod „Za unos“. „Unesi“ ga čuva kakav jeste. " +
+                "Dodirni ga za „Preskoči“ (ovaj mjesec se ne unosi) ili „Izmijeni prvo“ (npr. kad je račun drugačiji). Ništa se ne čuva bez tvog dodira.\n\n" +
+                "Dodirni ponavljajući unos u „Računima“ da ga izmijeniš, pauziraš ili obrišeš. Već sačuvani unosi ostaju.",
+        ),
+        Topic(
+            "Ciljevi štednje",
+            "Na Pregledu, pod „Ciljevi štednje“, dodirni „Novi cilj“: naziv, ciljani iznos i, ako želiš, rok.\n\n" +
+                "Ako za cilj imaš poseban račun (npr. štednju), izaberi ga pod „Prati račun“: napredak je tada stanje tog računa. " +
+                "Inače ono što odvojiš dodaješ sa „Dodaj ušteđevinu“; računi se ne mijenjaju.\n\n" +
+                "Sa rokom, Sojka pokazuje koliko treba odvajati mjesečno.",
+        ),
         Topic(
             "Pregled",
             "Mjesec biraš strelicama.\n\n" +

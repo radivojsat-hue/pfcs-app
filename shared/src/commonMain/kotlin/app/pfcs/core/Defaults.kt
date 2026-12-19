@@ -163,6 +163,14 @@ object Backup {
             if (t.fee > 0 && t.feeCategoryId !in cat) p += "${t.id}: unknown fee category ${t.feeCategoryId}"
         }
         for (b in l.budget) if (b.categoryId !in cat) p += "${b.id}: unknown category ${b.categoryId}"
+        dupes("Recurring", l.recurring.map { it.id })
+        dupes("Goal", l.goals.map { it.id })
+        for (r in l.recurring) {
+            if (r.accountId !in acc) p += "${r.id}: unknown account ${r.accountId}"
+            if (r.toAccountId != null && r.toAccountId !in acc) p += "${r.id}: unknown account ${r.toAccountId}"
+            if (r.categoryId != null && r.categoryId !in cat) p += "${r.id}: unknown category ${r.categoryId}"
+        }
+        for (g in l.goals) if (g.accountId != null && g.accountId !in acc) p += "${g.id}: unknown account ${g.accountId}"
         if (cat[l.settings.transferFeeCategoryId]?.type != CategoryType.Expense) p += "Transfer fee category must be an Expense category"
         return p.take(20)
     }

@@ -108,6 +108,7 @@ private enum class Page { Settings, Help;
 }
 
 private const val COPY = "copy:"
+private const val RECURRING = "rec:"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -169,7 +170,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         // Set when a category on the Dashboard opens its transactions.
         var historyFilter by remember { mutableStateOf<CategoryFilter?>(null) }
         val title = when {
-            entry != null -> if (entry!!.isEmpty()) L("New entry", "Novi unos") else if (entry!!.startsWith(COPY)) L("Copy of ", "Kopija ") + entry!!.removePrefix(COPY) else L("Edit ", "Izmjena ") + entry
+            entry != null -> if (entry!!.isEmpty() || entry!!.startsWith(RECURRING)) L("New entry", "Novi unos") else if (entry!!.startsWith(COPY)) L("Copy of ", "Kopija ") + entry!!.removePrefix(COPY) else L("Edit ", "Izmjena ") + entry
             page != null -> page!!.title
             tab == Tab.Dashboard -> appName
             else -> tab.label
@@ -235,13 +236,16 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                     entry != null -> {
                         val e = entry!!
                         val copy = e.startsWith(COPY)
-                        EntryScreen(pfcs, ledger, runner, editId = if (copy) null else e.ifEmpty { null }, onClose = { entry = null },
-                            modifier = m, prefs = prefs, copyFrom = if (copy) e.removePrefix(COPY) else null)
+                        val rec = e.takeIf { it.startsWith(RECURRING) }?.removePrefix(RECURRING)?.split('|')
+                            ?.let { it[0] to kotlinx.datetime.LocalDate.parse(it[1]) }
+                        EntryScreen(pfcs, ledger, runner, editId = if (copy || rec != null) null else e.ifEmpty { null }, onClose = { entry = null },
+                            modifier = m, prefs = prefs, copyFrom = if (copy) e.removePrefix(COPY) else null, fromRecurring = rec)
                     }
                     page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m, update = ::updatePrefs)
                     page == Page.Help -> HelpScreen(m, onIntro = { page = null; intro = true },
                         onTips = { updatePrefs { it.copy(tipsSeen = emptySet()) }; page = null; tab = Tab.Dashboard })
-                    tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m, onCategory = { historyFilter = CategoryFilter(it, period); tab = Tab.History })
+                    tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m, onCategory = { historyFilter = CategoryFilter(it, period); tab = Tab.History },
+                        pfcs = pfcs, runner = runner, onRecurring = { id, date -> entry = "$RECURRING$id|$date" })
                     tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m, onCopy = { entry = COPY + it }, filter = historyFilter)
                     tab == Tab.Budget -> BudgetScreen(pfcs, ledger, runner, period, { period = it }, m)
                     tab == Tab.Setup -> SetupScreen(pfcs, ledger, runner, platform, m)

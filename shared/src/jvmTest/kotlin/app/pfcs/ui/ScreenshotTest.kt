@@ -37,11 +37,16 @@ class ScreenshotTest {
         p.saveEntry(EntryInput(EntryType.Refund, d(9), 2000, "ACC-001", relatedExpenseId = "TX-000002"))
         p.saveEntry(EntryInput(EntryType.Income, d(2, 12), 280000, "ACC-001", categoryId = "CAT-INC-001").copy(date = LocalDate(2025, 12, 2)))
         p.saveBudget(YearMonth(2026, 1), mapOf("CAT-EXP-004" to 20000L, "CAT-EXP-008" to 5000L, "CAT-INC-001" to 300000L))
+        p.saveRecurring(app.pfcs.core.RecurringInput(EntryType.Expense, 1, 45000, "ACC-001", categoryId = "CAT-EXP-001",
+            payee = if (sr) "Stan" else "Rent", startDate = d(1)))
+        p.saveRecurring(app.pfcs.core.RecurringInput(EntryType.Transfer, 15, 20000, "ACC-001", "ACC-003", startDate = d(1)))
+        p.saveGoal(app.pfcs.core.GoalInput(if (sr) "More" else "Holiday", 150000, 30000, deadline = LocalDate(2026, 7, 31)))
+        p.saveGoal(app.pfcs.core.GoalInput(if (sr) "Auto" else "Car", 1000000, accountId = "ACC-003"))
         return p
     }
 
-    private fun shot(name: String, dark: Boolean = false, content: @Composable (Runner) -> Unit) {
-        ImageComposeScene(width = 412 * 2, height = 1500 * 2, density = Density(2f)) {
+    private fun shot(name: String, dark: Boolean = false, height: Int = 1500, content: @Composable (Runner) -> Unit) {
+        ImageComposeScene(width = 412 * 2, height = height * 2, density = Density(2f)) {
             MaterialTheme(colorScheme = if (dark) DarkColors else LightColors) {
                 val runner = rememberRunner(SnackbarHostState())
                 Scaffold { content(runner) }
@@ -104,7 +109,8 @@ class ScreenshotTest {
         val p = sample(sr)
         val l = p.ledger.value
         val jan = YearMonth(2026, 1)
-        shot(prefix + "1-dashboard") { DashboardScreen(l, jan, {}) }
+        shot(prefix + "1-dashboard") { DashboardScreen(l, jan, {}, pfcs = p, runner = it, today = LocalDate(2026, 1, 19)) }
+        shot(prefix + "1b-dashboard-full", height = 3000) { DashboardScreen(l, jan, {}, pfcs = p, runner = it, today = LocalDate(2026, 1, 19)) }
         shot(prefix + "2-history") { HistoryScreen(p, l, it, {}) }
         shot(prefix + "2c-history-category") { HistoryScreen(p, l, it, {}, filter = CategoryFilter("CAT-EXP-004", jan)) }
         shot(prefix + "2b-history-expense-dark", dark = true) { HistoryScreen(p, l, it, {}, initialType = EntryType.Expense) }
@@ -113,6 +119,9 @@ class ScreenshotTest {
         shot(prefix + "4b-entry-copy") { EntryScreen(p, l, it, null, {}, copyFrom = "TX-000002") }
         shot(prefix + "5-budget") { BudgetScreen(p, l, it, jan, {}) }
         shot(prefix + "6-setup") { SetupScreen(p, l, it, platform) }
+        shot(prefix + "6b-setup-full", height = 2600) { SetupScreen(p, l, it, platform) }
+        shot(prefix + "3b-entry-from-recurring") { EntryScreen(p, l, it, null, {}, fromRecurring = "RC-001" to LocalDate(2026, 1, 1)) }
+        shot(prefix + "2d-history-search") { HistoryScreen(p, l, it, {}) }
         shot(prefix + "0-splash") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs)) }
         shot(prefix + "0b-intro") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs), showSplash = false) }
         shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs.copy(introSeen = true)), showSplash = false) }

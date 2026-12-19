@@ -72,6 +72,36 @@ CREATE TABLE setting (
     value TEXT NOT NULL
 );
 
+-- Added in app version 0.9 (database version 2). Not in the Excel workbook.
+CREATE TABLE recurring (
+    id TEXT NOT NULL PRIMARY KEY,
+    type TEXT NOT NULL,
+    day INTEGER NOT NULL,
+    amount INTEGER NOT NULL,
+    account_id TEXT NOT NULL,
+    to_account_id TEXT,
+    category_id TEXT,
+    fee INTEGER NOT NULL,
+    payee TEXT NOT NULL,
+    description TEXT NOT NULL,
+    start_date TEXT NOT NULL,
+    last_done TEXT,
+    is_active INTEGER NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE goal (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    target INTEGER NOT NULL,
+    saved INTEGER NOT NULL,
+    account_id TEXT,
+    deadline TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
 allAccounts:
 SELECT * FROM account;
 upsertAccount:
@@ -119,3 +149,21 @@ upsertSetting:
 INSERT OR REPLACE INTO setting VALUES (?, ?);
 clearSettings:
 DELETE FROM setting;
+
+allRecurring:
+SELECT * FROM recurring;
+upsertRecurring:
+INSERT OR REPLACE INTO recurring VALUES ?;
+deleteRecurring:
+DELETE FROM recurring WHERE id = ?;
+clearRecurring:
+DELETE FROM recurring;
+
+allGoals:
+SELECT * FROM goal;
+upsertGoal:
+INSERT OR REPLACE INTO goal VALUES ?;
+deleteGoal:
+DELETE FROM goal WHERE id = ?;
+clearGoals:
+DELETE FROM goal;

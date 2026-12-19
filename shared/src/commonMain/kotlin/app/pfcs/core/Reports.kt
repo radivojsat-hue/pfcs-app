@@ -13,6 +13,11 @@ data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> {
     override fun compareTo(other: YearMonth) = compareValuesBy(this, other, { it.year }, { it.month })
     override fun toString() = Fmt.month(year, month)
 
+    val length: Int get() = next().start.toEpochDays() - start.toEpochDays()
+
+    /** That day of the month; a day past the month's end gives its last day (31 in February is the 28th or 29th). */
+    fun day(day: Int): LocalDate = LocalDate(year, month, day.coerceIn(1, length))
+
     companion object {
         fun of(d: LocalDate) = YearMonth(d.year, d.monthNumber)
     }
@@ -72,6 +77,8 @@ data class BudgetRow(
         get() = planned?.let { if (it == 0L) (if (actual > 0) 1.0 else 0.0) else actual.toDouble() / it }
 }
 
+data class PayeeHint(val name: String, val categoryId: String?)
+
 data class CategoryShare(val category: Category, val amount: Long, val percent: Int)
 
 object Reports {
@@ -96,6 +103,36 @@ object Reports {
             if (t.toAccountId == acc.id) tin += t.amount
         }
         return AccountBalance(acc, acc.openingBalance, income, expenses, refunds, tin, tout, fees)
+    }
+
+    /** How much of a goal is saved: the linked account's balance (not below zero), or the amount put aside by hand. */
+    fun goalProgress(ledger: Ledger, g: Goal): Long =
+        if (g.accountId != null) maxOf(0L, balance(ledger, g.accountId)) else g.saved
+
+    /**
+     * How much to put aside each month to reach the goal by its deadline, counting this month;
+     * null without a deadline, once reached, or when the deadline has passed.
+     */
+    fun goalMonthly(ledger: Ledger, g: Goal, today: LocalDate): Long? {
+        val deadline = g.deadline ?: return null
+        val left = g.target - goalProgress(ledger, g)
+        if (left <= 0 || deadline < today) return null
+        val months = (deadline.year * 12 + deadline.monthNumber) - (today.year * 12 + today.monthNumber) + 1
+        return (left + months - 1) / months
+    }
+
+    /**
+     * Payees used before for this type, most recent first, each with the category of its latest record.
+     * The entry form suggests them while typing.
+     */
+    fun payeeHints(ledger: Ledger, type: EntryType): List<PayeeHint> {
+        val records: List<Triple<String, String?, LocalDate>> = if (type == EntryType.Transfer) {
+            ledger.transfers.filter { !it.isVoided && it.payee.isNotBlank() }.map { Triple(it.payee.trim(), null, it.date) }
+        } else {
+            val tx = TxType.valueOf(type.name)
+            ledger.transactions.filter { !it.isVoided && it.type == tx && it.payee.isNotBlank() }.map { Triple(it.payee.trim(), it.categoryId, it.date) }
+        }
+        return records.sortedByDescending { it.third }.distinctBy { it.first.lowercase() }.map { PayeeHint(it.first, it.second) }
     }
 
     fun allBalances(ledger: Ledger): List<AccountBalance> =

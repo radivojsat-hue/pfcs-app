@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.items
@@ -61,7 +64,16 @@ data class HistoryRow(
     val createdAt: LocalDateTime,
     /** Categories the record counts in: its own, or the fee category of a transfer with a fee. */
     val categoryIds: Set<String> = emptySet(),
-)
+    /** Notes, kept for the search. */
+    val notes: String = "",
+) {
+    private val text = listOf(id, title, detail, notes, Fmt.money(amount)).joinToString(" ").lowercase()
+
+    /** Every word of [query] appears in the record, or is its amount. */
+    fun matches(query: String): Boolean = query.trim().lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }.all { w ->
+        w in text || Parse.amount(w) == amount
+    }
+}
 
 fun historyRows(l: Ledger): List<HistoryRow> {
     fun acc(id: String) = l.account(id)?.name ?: id
@@ -70,13 +82,13 @@ fun historyRows(l: Ledger): List<HistoryRow> {
         val cat = l.category(t.categoryId)?.name ?: t.categoryId
         val detail = listOf(acc(t.accountId), t.payee, t.description, t.relatedId?.let { L("refund of ", "povrat za ") + it } ?: "")
             .filter { it.isNotBlank() }.joinToString(" · ")
-        HistoryRow(t.id, t.date, type, cat, detail, t.amount, if (type == EntryType.Expense) -1 else 1, t.isVoided, t.createdAt, setOf(t.categoryId))
+        HistoryRow(t.id, t.date, type, cat, detail, t.amount, if (type == EntryType.Expense) -1 else 1, t.isVoided, t.createdAt, setOf(t.categoryId), t.notes)
     }
     val tr = l.transfers.map { t ->
         val detail = listOf(if (t.fee > 0) L("fee ", "provizija ") + Fmt.money(t.fee) else "", t.payee, t.description)
             .filter { it.isNotBlank() }.joinToString(" · ")
         HistoryRow(t.id, t.date, EntryType.Transfer, "${acc(t.fromAccountId)} → ${acc(t.toAccountId)}", detail, t.amount, 0, t.isVoided, t.createdAt,
-            if (t.fee > 0 && t.feeCategoryId != null) setOf(t.feeCategoryId) else emptySet())
+            if (t.fee > 0 && t.feeCategoryId != null) setOf(t.feeCategoryId) else emptySet(), t.notes)
     }
     return (tx + tr).sortedWith(compareByDescending<HistoryRow> { it.date }.thenByDescending { it.createdAt }.thenByDescending { it.id })
 }
@@ -102,6 +114,7 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
     var from by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.period.start) } ?: "") }
     var to by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.period.next().start.minus(1, kotlinx.datetime.DateTimeUnit.DAY)) } ?: "") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var query by rememberSaveable { mutableStateOf("") }
 
     val all = historyRows(ledger)
     val f = Parse.date(from)
@@ -109,12 +122,18 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
     val rows = all.filter {
         (show == Show.All || it.voided == (show == Show.Voided)) && (type == null || it.type == type) &&
             (f == null || it.date >= f) && (t == null || it.date <= t) &&
-            (category == null || category in it.categoryIds)
+            (category == null || category in it.categoryIds) && (query.isBlank() || it.matches(query))
     }
     val cur = ledger.settings.baseCurrency
 
     Column(modifier.fillMaxSize()) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            OutlinedTextField(
+                query, { query = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text(L("Search: payee, description, amount…", "Pretraži: primalac, opis, iznos…"), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                leadingIcon = { Icon(Icons.Filled.Search, null) },
+                trailingIcon = if (query.isNotEmpty()) ({ IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Close, L("Clear", "Obriši")) } }) else null,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Show.entries.forEach { s -> FilterChip(show == s, { show = s }, { Text(s.label()) }) }
             }
@@ -155,8 +174,8 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
                             "No entries yet. Tap “Add” at the bottom right to record your first income or expense.",
                             "Još nemaš unosa. Dodirni „Dodaj“ dolje desno da uneseš prvi prihod ili trošak."))
                         rows.isEmpty() -> HintCard(L(
-                            "No record matches the filters. Change them or choose “All”.",
-                            "Nijedan zapis ne odgovara filterima. Promijeni filtere ili izaberi „Sve“."))
+                            "No record matches the search or the filters. Change them or choose “All”.",
+                            "Nijedan zapis ne odgovara pretrazi ili filterima. Promijeni ih ili izaberi „Sve“."))
                         else -> TipCard("history", L(
                             "Tap a record to edit, copy or void it. Use the filters above to choose the entry type and dates.",
                             "Dodirni zapis da ga izmijeniš, kopiraš ili poništiš. Filtrima gore biraš tip unosa i datume."))

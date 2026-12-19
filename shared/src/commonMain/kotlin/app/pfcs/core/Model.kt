@@ -92,6 +92,46 @@ data class BudgetEntry(
     val updatedAt: LocalDateTime,
 )
 
+/**
+ * An income, expense or transfer that repeats every month, such as rent or salary.
+ * The app offers it for entry once its day has come; nothing is saved without a tap.
+ */
+@Serializable
+data class Recurring(
+    val id: String,
+    val type: EntryType,
+    /** Day of the month, 1 to 31; a shorter month uses its last day. */
+    val day: Int,
+    val amount: Long,
+    val accountId: String,
+    val toAccountId: String? = null,
+    /** Income or expense category; for a transfer the fee category (null = the default one). */
+    val categoryId: String? = null,
+    val fee: Long = 0,
+    val payee: String = "",
+    val description: String = "",
+    /** No occurrence before this date. */
+    val startDate: LocalDate,
+    /** The last occurrence that was entered or skipped. */
+    val lastDone: LocalDate? = null,
+    val isActive: Boolean = true,
+    val createdAt: LocalDateTime,
+    val updatedAt: LocalDateTime,
+)
+
+/** A savings goal. Progress is the balance of [accountId], or the amount the person puts aside by hand ([saved]). */
+@Serializable
+data class Goal(
+    val id: String,
+    val name: String,
+    val target: Long,
+    val saved: Long = 0,
+    val accountId: String? = null,
+    val deadline: LocalDate? = null,
+    val createdAt: LocalDateTime,
+    val updatedAt: LocalDateTime,
+)
+
 @Serializable
 data class Settings(
     val baseCurrency: String = "EUR",
@@ -107,11 +147,16 @@ data class Ledger(
     val transfers: List<Transfer> = emptyList(),
     val budget: List<BudgetEntry> = emptyList(),
     val settings: Settings = Settings(),
+    /** App only (not in the Excel workbook). */
+    val recurring: List<Recurring> = emptyList(),
+    val goals: List<Goal> = emptyList(),
 ) {
     fun account(id: String?) = accounts.firstOrNull { it.id.equals(id, ignoreCase = true) }
     fun category(id: String?) = categories.firstOrNull { it.id.equals(id, ignoreCase = true) }
     fun transaction(id: String?) = transactions.firstOrNull { it.id.equals(id, ignoreCase = true) }
     fun transfer(id: String?) = transfers.firstOrNull { it.id.equals(id, ignoreCase = true) }
+    fun recurring(id: String?) = recurring.firstOrNull { it.id.equals(id, ignoreCase = true) }
+    fun goal(id: String?) = goals.firstOrNull { it.id.equals(id, ignoreCase = true) }
 
     val hasFinancialData: Boolean
         get() = transactions.isNotEmpty() || transfers.isNotEmpty() || budget.isNotEmpty()

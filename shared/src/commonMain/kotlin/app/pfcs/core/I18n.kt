@@ -153,6 +153,7 @@ internal object Words {
         "hrastovi" to "hrastovi", "lijek" to "lek", "lijekovi" to "lekovi", "snijeg" to "sneg", "vjeverica" to "veverica",
         "unaprijed" to "unapred", "izmijeniš" to "izmeniš", "zamijenim" to "zamenim", "bezbjedni" to "bezbedni",
         "bezbjedno" to "bezbedno", "dolje" to "dole",
+        "korišten" to "korišćen", "korištena" to "korišćena", "korišteno" to "korišćeno", "korištene" to "korišćene",
         // Serbian says "podešavanja" where Bosnian and Croatian say "postavke"
         "postavke" to "podešavanja", "postavki" to "podešavanja", "postavkama" to "podešavanjima",
     )
@@ -194,7 +195,7 @@ internal object Words {
         "lična" to "osobna", "lični" to "osobni", "primalac" to "primatelj", "primaoca" to "primatelja", "primaocem" to "primateljem",
         "nazad" to "natrag", "šta" to "što", "ponovo" to "ponovno", "opciono" to "neobavezno",
         "dozvoljava" to "dopušta", "švajcarski" to "švicarski", "investicije" to "ulaganja", "hiljada" to "tisuća",
-        "sedmica" to "tjedan", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "mejlom" to "e-poštom", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
+        "sedmica" to "tjedan", "kirija" to "stanarina", "kiriju" to "stanarinu", "kirije" to "stanarine", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "mejlom" to "e-poštom", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
     )
 }
 

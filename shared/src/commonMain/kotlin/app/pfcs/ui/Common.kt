@@ -65,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -403,6 +404,34 @@ fun HintCard(text: String, modifier: Modifier = Modifier, onClose: (() -> Unit)?
             Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
             if (onClose != null) IconButton(onClick = onClose, modifier = Modifier.size(32.dp)) {
                 Icon(androidx.compose.material.icons.Icons.Filled.Close, L("Close", "Zatvori"), Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+/** A text field that suggests earlier payees while typing; picking one can also fill in its category. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PayeeField(value: String, onChange: (String) -> Unit, hints: List<app.pfcs.core.PayeeHint>, onPick: (app.pfcs.core.PayeeHint) -> Unit, modifier: Modifier = Modifier) {
+    var focused by remember { mutableStateOf(false) }
+    var closed by remember { mutableStateOf(false) }
+    val typed = value.trim()
+    val matches = if (typed.isEmpty()) emptyList()
+    else hints.filter { it.name.contains(typed, ignoreCase = true) && !it.name.equals(typed, ignoreCase = true) }
+        .sortedBy { !it.name.startsWith(typed, ignoreCase = true) }.take(5)
+    val open = focused && !closed && matches.isNotEmpty()
+    ExposedDropdownMenuBox(expanded = open, onExpandedChange = { if (!it) closed = true }, modifier = modifier) {
+        OutlinedTextField(
+            value = value,
+            onValueChange = { onChange(it); closed = false },
+            label = { Text(L("Payee", "Primalac")) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryEditable)
+                .onFocusChanged { focused = it.isFocused },
+        )
+        ExposedDropdownMenu(expanded = open, onDismissRequest = { closed = true }) {
+            matches.forEach { h ->
+                DropdownMenuItem(text = { Text(h.name) }, onClick = { onPick(h); closed = true })
             }
         }
     }
