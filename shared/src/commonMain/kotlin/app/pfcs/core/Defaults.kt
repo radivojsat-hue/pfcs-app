@@ -10,12 +10,15 @@ object Defaults {
     val ACCOUNT_TYPES = listOf("Bank", "Cash", "Savings", "Credit card", "Investment", "Other")
 
     val CURRENCIES = listOf(
-        "EUR" to "Euro", "BAM" to "Convertible mark", "RSD" to "Serbian dinar", "HRK" to "Croatian kuna",
+        "EUR" to "Euro", "BAM" to "Convertible mark", "RSD" to "Serbian dinar",
         "MKD" to "Macedonian denar", "CHF" to "Swiss franc", "GBP" to "British pound", "USD" to "US dollar",
         "HUF" to "Hungarian forint", "PLN" to "Polish zloty", "CZK" to "Czech koruna", "SEK" to "Swedish krona",
         "NOK" to "Norwegian krone", "DKK" to "Danish krone", "RON" to "Romanian leu", "BGN" to "Bulgarian lev",
         "TRY" to "Turkish lira", "CAD" to "Canadian dollar", "AUD" to "Australian dollar", "JPY" to "Japanese yen",
     )
+
+    /** No longer offered (Croatia uses the euro since 2023), but still named if a ledger already uses it. */
+    private val RETIRED = listOf("HRK" to "Croatian kuna")
 
     private val CURRENCY_SR = mapOf(
         "EUR" to "Evro", "BAM" to "Konvertibilna marka", "RSD" to "Srpski dinar", "HRK" to "Hrvatska kuna",
@@ -26,7 +29,7 @@ object Defaults {
     )
 
     fun currencyName(code: String): String =
-        (if (I18n.lang.local) CURRENCY_SR[code]?.let { I18n.local(it) } else null) ?: CURRENCIES.firstOrNull { it.first == code }?.second ?: code
+        (if (I18n.lang.local) CURRENCY_SR[code]?.let { I18n.local(it) } else null) ?: (CURRENCIES + RETIRED).firstOrNull { it.first == code }?.second ?: code
 
     private val INCOME_SR = listOf(
         "Plata" to "Posao", "Bonus" to "Posao", "Dodatni prihod" to "Posao",

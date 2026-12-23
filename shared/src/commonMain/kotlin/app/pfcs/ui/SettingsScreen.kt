@@ -51,6 +51,7 @@ fun SettingsScreen(
     onHelp: () -> Unit,
     modifier: Modifier = Modifier,
     update: PrefsUpdate = { f -> onPrefs(f(prefs)) },
+    onLicenses: () -> Unit = {},
 ) {
     var currency by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.baseCurrency) }
     var feeCat by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.transferFeeCategoryId) }
@@ -90,7 +91,9 @@ fun SettingsScreen(
         }
 
         SectionCard(L("MONEY", "NOVAC")) {
-            Picker(L("Base currency", "Osnovna valuta"), Defaults.CURRENCIES.map { Choice(it.first, "${it.first} – ${Defaults.currencyName(it.first)}") }, currency, { currency = it })
+            // The saved currency stays in the list even if it is no longer offered (HRK).
+            Picker(L("Base currency", "Osnovna valuta"), (Defaults.CURRENCIES.map { it.first } + ledger.settings.baseCurrency).distinct()
+                .map { Choice(it, "$it – ${Defaults.currencyName(it)}") }, currency, { currency = it })
             if (ledger.hasFinancialData) {
                 Text(L("The currency is locked because records already exist.", "Valuta je zaključana jer već postoje zapisi."), style = MaterialTheme.typography.bodySmall)
             }
@@ -157,6 +160,7 @@ fun SettingsScreen(
             Text(L("Version ", "Verzija ") + platform.appVersion, style = MaterialTheme.typography.bodySmall)
             Text(L("Works offline. A Google account is only needed for Drive backup.", "Radi bez interneta. Google nalog je potreban samo za kopiju na Drive-u."), style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onHelp) { Text(L("Open Help", "Otvori pomoć")) }
+            OutlinedButton(onClick = onLicenses) { Text(L("Open-source licences", "Licence otvorenog koda")) }
         }
     }
 }

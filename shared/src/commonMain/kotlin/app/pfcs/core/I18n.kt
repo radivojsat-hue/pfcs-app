@@ -146,7 +146,7 @@ internal object Words {
         "svijetla" to "svetla", "cijeli" to "ceo", "djeca" to "deca", "odjeća" to "odeća", "dijete" to "dete",
         "lijevo" to "levo", "lijepo" to "lepo", "vidjeti" to "videti", "htjeti" to "hteti", "sjećaš" to "sećaš",
         "zaboravi" to "zaboravi", "uvijek" to "uvek", "nikad" to "nikad", "mjesto" to "mesto", "mjestu" to "mestu",
-        "bijela" to "bela", "bijeloj" to "beloj", "vjerovatno" to "verovatno", "dio" to "deo", "dijela" to "dela",
+        "bijela" to "bela", "bijeloj" to "beloj", "vjerovatno" to "verovatno", "dio" to "deo", "dijela" to "dela", "dijelova" to "delova", "dijelovi" to "delovi",
         "nedjelja" to "nedelja", "sjeti" to "seti", "rijeka" to "reka", "vrijedi" to "vredi", "vrijednost" to "vrednost",
         "unijela" to "unela", "unio" to "uneo", "uzet" to "uzet", "dijeli" to "deli", "dijeljenje" to "deljenje",
         "pripremljen" to "pripremljen", "sigurnije" to "sigurnije", "zasjeda" to "zaseda", "pjesma" to "pesma",
@@ -195,7 +195,7 @@ internal object Words {
         "lična" to "osobna", "lični" to "osobni", "primalac" to "primatelj", "primaoca" to "primatelja", "primaocem" to "primateljem",
         "nazad" to "natrag", "šta" to "što", "ponovo" to "ponovno", "opciono" to "neobavezno",
         "dozvoljava" to "dopušta", "švajcarski" to "švicarski", "investicije" to "ulaganja", "hiljada" to "tisuća",
-        "sedmica" to "tjedan", "kirija" to "stanarina", "kiriju" to "stanarinu", "kirije" to "stanarine", "tačno" to "točno", "uslov" to "uvjet", "evro" to "euro", "mejlom" to "e-poštom", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
+        "sedmica" to "tjedan", "kirija" to "stanarina", "kiriju" to "stanarinu", "kirije" to "stanarine", "tačno" to "točno", "uslov" to "uvjet", "uslove" to "uvjete", "uslovi" to "uvjeti", "evro" to "euro", "mejlom" to "e-poštom", "porediš" to "usporediš", "porediti" to "usporediti", "poređenje" to "usporedba",
     )
 }
 

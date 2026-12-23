@@ -103,8 +103,14 @@ enum class Tab(val icon: ImageVector) {
         }
 }
 
-private enum class Page { Settings, Help;
-    val title: String get() = if (this == Settings) L("Settings", "Postavke") else L("Help", "Pomoć")
+private enum class Page { Settings, Help, Licenses;
+    val title: String get() = when (this) {
+        Settings -> L("Settings", "Postavke")
+        Help -> L("Help", "Pomoć")
+        Licenses -> L("Open-source licences", "Licence otvorenog koda")
+    }
+    /** Where Back goes from this page: the licences open from Settings. */
+    val back: Page? get() = if (this == Licenses) Settings else null
 }
 
 private const val COPY = "copy:"
@@ -180,7 +186,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
         SystemBack(entry != null || page != null || tab != Tab.Dashboard) {
             when {
                 entry != null -> entry = null
-                page != null -> page = null
+                page != null -> page = page!!.back
                 else -> tab = Tab.Dashboard
             }
         }
@@ -195,7 +201,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                     },
                     navigationIcon = {
                         if (entry != null || page != null) {
-                            IconButton(onClick = { if (entry != null) entry = null else page = null }) {
+                            IconButton(onClick = { if (entry != null) entry = null else page = page?.back }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, L("Back", "Nazad"))
                             }
                         }
@@ -241,7 +247,9 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                         EntryScreen(pfcs, ledger, runner, editId = if (copy || rec != null) null else e.ifEmpty { null }, onClose = { entry = null },
                             modifier = m, prefs = prefs, copyFrom = if (copy) e.removePrefix(COPY) else null, fromRecurring = rec)
                     }
-                    page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m, update = ::updatePrefs)
+                    page == Page.Settings -> SettingsScreen(pfcs, ledger, runner, platform, prefs, ::setPrefs, { page = Page.Help }, m, update = ::updatePrefs,
+                        onLicenses = { page = Page.Licenses })
+                    page == Page.Licenses -> LicensesScreen(m)
                     page == Page.Help -> HelpScreen(m, onIntro = { page = null; intro = true },
                         onTips = { updatePrefs { it.copy(tipsSeen = emptySet()) }; page = null; tab = Tab.Dashboard })
                     tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m, onCategory = { historyFilter = CategoryFilter(it, period); tab = Tab.History },

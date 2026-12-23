@@ -126,6 +126,8 @@ class ScreenshotTest {
         shot(prefix + "0b-intro") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs), showSplash = false) }
         shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs.copy(introSeen = true)), showSplash = false) }
         shot(prefix + "8-settings") { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
+        shot(prefix + "8c-settings-full", height = 3200) { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
+        shot(prefix + "8d-licenses", height = 2000) { LicensesScreen() }
         shot(prefix + "8b-settings-google") {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(androidx.compose.ui.unit.Dp(16f))) {
                 GoogleDriveCard(p, it, platform.cloud, prefs.copy(googleAccount = "tamara@example.com", lastCloudBackup = "2026-12-16T14:20:00Z")) {}
