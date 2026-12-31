@@ -993,7 +993,8 @@ class Pfcs(
         }
         val problems = Backup.validate(data)
         if (problems.isNotEmpty()) return Outcome.Rejected(L("The backup was not restored:\n", "Rezervna kopija nije vraćena:\n") + problems.joinToString("\n") { "- $it" })
-        commit { store.replaceAll(data) }
+        // Starting names come back in the app's current language, as if it had been switched (names typed by hand stay).
+        commit { store.replaceAll(Defaults.localize(data, I18n.lang)) }
         return Outcome.Done("BACKUP", L("Backup restored: ${data.accounts.size} account(s), ${data.categories.size} categories, " +
             "${data.transactions.size} transaction(s), ${data.transfers.size} transfer(s), ${data.budget.size} budget record(s).",
             "Rezervna kopija vraćena: računi ${data.accounts.size}, kategorije ${data.categories.size}, " +

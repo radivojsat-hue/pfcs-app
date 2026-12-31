@@ -447,6 +447,21 @@ class LocalizeTest {
         kotlin.test.assertEquals("Main Bank", back.account("ACC-001")!!.name)
         kotlin.test.assertEquals("Groceries", back.categories.first { it.id == "CAT-EXP-004" }.name)
     }
+
+    /** A backup saved while the app was in Croatian, restored with the app in English. */
+    @Test
+    fun restoredBackupFollowsTheAppLanguage() {
+        I18n.lang = Lang.English
+        val now = kotlinx.datetime.LocalDateTime(2026, 12, 8, 10, 0)
+        val p = Pfcs(InMemoryStore(), { now })
+        val hr = Defaults.localize(p.ledger.value, Lang.Hrvatski)
+        kotlin.test.assertEquals("Naknade za prijenos", hr.category("CAT-EXP-019")!!.name)
+        val custom = hr.copy(categories = hr.categories.map { if (it.id == "CAT-EXP-002") it.copy(name = "Struja") else it })
+        kotlin.test.assertIs<Outcome.Done>(p.importBackup(Backup.encode(custom)))
+        kotlin.test.assertEquals("Transfer fees", p.ledger.value.category("CAT-EXP-019")!!.name)
+        kotlin.test.assertEquals("Main Bank", p.ledger.value.account("ACC-001")!!.name)
+        kotlin.test.assertEquals("Struja", p.ledger.value.category("CAT-EXP-002")!!.name)
+    }
 }
 
 class AllocationTest {
