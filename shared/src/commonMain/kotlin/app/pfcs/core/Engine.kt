@@ -9,7 +9,7 @@ import kotlinx.datetime.LocalDateTime
 /** Form fields, used to point the person at the field that needs fixing. */
 enum class Field {
     Type, Date, Amount, Account, ToAccount, Category, RelatedExpense, Fee,
-    Name, AccountType, OpeningBalance, OpeningDate, SortOrder, Currency, FeeCategory,
+    Name, AccountType, OpeningBalance, OpeningDate, SortOrder, Currency, FeeCategory, MonthStartDay,
 }
 
 /** Questions the person must answer with Yes before a save goes ahead. */
@@ -591,13 +591,14 @@ class Pfcs(
     // Settings
     // ------------------------------------------------------------------
 
-    fun saveSettings(currency: String, feeCategoryId: String?): Outcome {
+    fun saveSettings(currency: String, feeCategoryId: String?, monthStartDay: Int = l.settings.monthStartDay): Outcome {
         val code = currency.trim().take(3).uppercase()
         if (code.length != 3 || !code.all { it in 'A'..'Z' }) return Outcome.Rejected(L("Choose the base currency from the list.", "Izaberi osnovnu valutu sa liste."), Field.Currency)
         val fee = l.category(feeCategoryId)
             ?: return Outcome.Rejected(L("Choose the category for transfer fees (an active Expense category).", "Izaberi kategoriju za provizije (aktivnu kategoriju troška)."), Field.FeeCategory)
         if (fee.type != CategoryType.Expense) return Outcome.Rejected(L("'${raw(fee.name)}' is not an Expense category.", "'${raw(fee.name)}' nije kategorija troška."), Field.FeeCategory)
         if (!fee.isActive) return Outcome.Rejected(L("'${raw(fee.name)}' is inactive. Choose an active Expense category.", "'${raw(fee.name)}' nije aktivna. Izaberi aktivnu kategoriju troška."), Field.FeeCategory)
+        if (monthStartDay !in 1..28) return Outcome.Rejected(L("Choose a day from 1 to 28 for the start of the month.", "Izaberi dan od 1 do 28 za početak mjeseca."), Field.MonthStartDay)
 
         val old = l.settings
         var newCode = code
@@ -617,10 +618,13 @@ class Pfcs(
         if (!fee.id.equals(old.transferFeeCategoryId, ignoreCase = true)) {
             changes += L("- Category for transfer fees: ", "- Kategorija za provizije: ") + "${l.category(old.transferFeeCategoryId)?.name ?: old.transferFeeCategoryId} -> ${raw(fee.name)}"
         }
+        if (monthStartDay != old.monthStartDay) {
+            changes += L("- Month starts on day: ", "- Mjesec počinje od dana: ") + "${old.monthStartDay} -> $monthStartDay"
+        }
         if (changes.isEmpty()) {
             return if (lockNote != null) Outcome.Rejected(lockNote, Field.Currency) else Outcome.Rejected(L("No changes to save.", "Nema izmjena za čuvanje."))
         }
-        commit { store.saveSettings(Settings(newCode, fee.id)) }
+        commit { store.saveSettings(old.copy(baseCurrency = newCode, transferFeeCategoryId = fee.id, monthStartDay = monthStartDay)) }
         return Outcome.Done("SETTINGS", L("Settings saved.\n", "Postavke sačuvane.\n") + changes.joinToString("\n"), lockNote)
     }
 

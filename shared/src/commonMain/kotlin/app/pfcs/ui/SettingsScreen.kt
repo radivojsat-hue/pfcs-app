@@ -38,6 +38,7 @@ import app.pfcs.core.Pfcs
 import app.pfcs.core.Prefs
 import app.pfcs.core.Reports
 import app.pfcs.core.ThemeMode
+import app.pfcs.core.YearMonth
 
 /** Settings: how the app looks and behaves, the currency, security and the data on this phone. */
 @Composable
@@ -55,6 +56,7 @@ fun SettingsScreen(
 ) {
     var currency by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.baseCurrency) }
     var feeCat by remember(ledger.settings) { mutableStateOf<String?>(ledger.settings.transferFeeCategoryId) }
+    var startDay by remember(ledger.settings) { mutableStateOf(ledger.settings.monthStartDay) }
 
     ScreenColumn(modifier) {
         SectionCard(L("APPEARANCE", "IZGLED")) {
@@ -100,7 +102,15 @@ fun SettingsScreen(
             Picker(L("Category for transfer fees", "Kategorija za provizije"),
                 Reports.sortedCategories(ledger).filter { it.type == CategoryType.Expense && it.isActive }.map { Choice(it.id, it.name) },
                 feeCat, { feeCat = it })
-            Button(onClick = { runner.run({ pfcs.saveSettings(currency ?: "", feeCat) }) }) { Text(L("Save", "Sačuvaj")) }
+            Picker(L("Month starts on day", "Mjesec počinje od dana"), (1..28).map { Choice(it.toString(), it.toString()) }, startDay.toString(),
+                { v -> v?.toIntOrNull()?.let { startDay = it } })
+            Text(L("For example 5 if you get paid on the 5th. Budget, overview and analysis then count each month from that day to the day before it in the next month.",
+                "Npr. 5 ako platu dobijaš 5. u mjesecu. Budžet, pregled i analiza tada računaju svaki mjesec od tog dana do dana prije njega u sljedećem mjesecu."),
+                style = MaterialTheme.typography.bodySmall)
+            val now = YearMonth.of(today(), startDay)
+            Text(L("This month: ", "Tekući mjesec: ") + now + " (" + periodDays(now, startDay) + ")", style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.SemiBold)
+            Button(onClick = { runner.run({ pfcs.saveSettings(currency ?: "", feeCat, startDay) }) }) { Text(L("Save", "Sačuvaj")) }
         }
 
         SectionCard(L("SECURITY", "SIGURNOST")) {

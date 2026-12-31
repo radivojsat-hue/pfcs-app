@@ -142,6 +142,9 @@ object Help {
                 "Why is “Transfer fees” missing from the Expense categories?\nFees are recorded with the transfer they belong to.\n\n" +
                 "Why was my date refused?\nA record cannot be dated before the account's opening date. Change the opening date in “Accounts” if needed.\n\n" +
                 "The app warned that a balance is below zero. Was it saved?\nYes. The warning is only a reminder.\n\n" +
+                "Can the month start on payday?\nYes. In “Settings > Money > Month starts on day” choose the day, for example 5. " +
+                "Budget, Dashboard and the 12-month chart then count each month from the 5th to the 4th of the next month. " +
+                "The month is named after the month it starts in.\n\n" +
                 "How do I change the language?\n“Settings > Appearance > Language”.",
         ),
     )
@@ -225,6 +228,9 @@ object Help {
                 "Zašto „Provizije za prenos“ nema među kategorijama troška?\nProvizija se unosi zajedno sa prenosom kojem pripada.\n\n" +
                 "Zašto datum nije prihvaćen?\nZapis ne može imati datum prije datuma početnog stanja računa. Po potrebi ga promijeni u „Računima“.\n\n" +
                 "Aplikacija je upozorila da je stanje ispod nule. Da li je sačuvano?\nJeste. Upozorenje je samo podsjetnik.\n\n" +
+                "Može li mjesec počinjati od dana plate?\nMože. U „Postavke > Novac > Mjesec počinje od dana“ izaberi dan, npr. 5. " +
+                "Budžet, pregled i grafikon za 12 mjeseci tada računaju svaki mjesec od 5. do 4. u sljedećem mjesecu. " +
+                "Mjesec nosi ime mjeseca u kojem počinje.\n\n" +
                 "Kako da promijenim jezik?\n„Postavke > Izgled > Jezik“.",
         ),
     )

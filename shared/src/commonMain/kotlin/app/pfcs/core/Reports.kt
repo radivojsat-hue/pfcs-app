@@ -18,10 +18,27 @@ data class YearMonth(val year: Int, val month: Int) : Comparable<YearMonth> {
     /** That day of the month; a day past the month's end gives its last day (31 in February is the 28th or 29th). */
     fun day(day: Int): LocalDate = LocalDate(year, month, day.coerceIn(1, length))
 
+    /** First day of this budget month when months start on [startDay] (1..28). */
+    fun first(startDay: Int = 1): LocalDate = LocalDate(year, month, startDay.coerceIn(1, 28))
+
+    /** Last day of this budget month: the day before the next one starts. */
+    fun last(startDay: Int = 1): LocalDate = LocalDate.fromEpochDays(next().first(startDay).toEpochDays() - 1)
+
+    fun range(startDay: Int = 1): ClosedRange<LocalDate> = first(startDay)..last(startDay)
+
     companion object {
         fun of(d: LocalDate) = YearMonth(d.year, d.monthNumber)
+
+        /** The budget month a date belongs to: before the start day it is still the previous one. */
+        fun of(d: LocalDate, startDay: Int): YearMonth = of(d).let { if (d.dayOfMonth < startDay.coerceIn(1, 28)) it.previous() else it }
     }
 }
+
+/** The days a budget month covers in this ledger (see Settings.monthStartDay). */
+fun Ledger.days(period: YearMonth): ClosedRange<LocalDate> = period.range(settings.monthStartDay)
+
+/** The budget month a date falls in, by this ledger's month start day. */
+fun Ledger.periodOf(d: LocalDate): YearMonth = YearMonth.of(d, settings.monthStartDay)
 
 data class AccountBalance(
     val account: Account,
@@ -117,7 +134,9 @@ object Reports {
         val deadline = g.deadline ?: return null
         val left = g.target - goalProgress(ledger, g)
         if (left <= 0 || deadline < today) return null
-        val months = (deadline.year * 12 + deadline.monthNumber) - (today.year * 12 + today.monthNumber) + 1
+        val now = ledger.periodOf(today)
+        val end = ledger.periodOf(deadline)
+        val months = (end.year * 12 + end.month) - (now.year * 12 + now.month) + 1
         return (left + months - 1) / months
     }
 
@@ -139,9 +158,10 @@ object Reports {
         ledger.accounts.mapNotNull { accountBalance(ledger, it.id) }
 
     fun monthSummary(ledger: Ledger, period: YearMonth): MonthSummary {
+        val days = ledger.days(period)
         var income = 0L; var expenses = 0L; var refunds = 0L
         for (t in ledger.transactions) {
-            if (t.isVoided || t.date !in period) continue
+            if (t.isVoided || t.date !in days) continue
             when (t.type) {
                 TxType.Income -> income += t.amount
                 TxType.Expense -> expenses += t.amount
@@ -149,16 +169,17 @@ object Reports {
             }
         }
         for (t in ledger.transfers) {
-            if (!t.isVoided && t.date in period) expenses += t.fee
+            if (!t.isVoided && t.date in days) expenses += t.fee
         }
         return MonthSummary(period, income, expenses, refunds)
     }
 
-    /** Actual amount of one category in a month (same rule as the MONTHLY BUDGET sheet). */
+    /** Actual amount of one category in a budget month (same rule as the MONTHLY BUDGET sheet). */
     fun actual(ledger: Ledger, category: Category, period: YearMonth): Long {
+        val days = ledger.days(period)
         var sum = 0L
         for (t in ledger.transactions) {
-            if (t.isVoided || t.date !in period || t.categoryId != category.id) continue
+            if (t.isVoided || t.date !in days || t.categoryId != category.id) continue
             when (t.type) {
                 TxType.Income -> if (category.type == CategoryType.Income) sum += t.amount
                 TxType.Expense -> if (category.type == CategoryType.Expense) sum += t.amount
@@ -167,7 +188,7 @@ object Reports {
         }
         if (category.type == CategoryType.Expense) {
             for (t in ledger.transfers) {
-                if (!t.isVoided && t.date in period && t.feeCategoryId == category.id) sum += t.fee
+                if (!t.isVoided && t.date in days && t.feeCategoryId == category.id) sum += t.fee
             }
         }
         return sum

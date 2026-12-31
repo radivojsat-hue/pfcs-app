@@ -561,3 +561,76 @@ class PlansTest {
         assertEquals(listOf("Firma"), Reports.payeeHints(p.ledger.value, EntryType.Income).map { it.name })
     }
 }
+
+/** A budget month that starts on another day than the 1st (Settings.monthStartDay, e.g. payday). */
+class MonthStartTest {
+    private val now = LocalDateTime(2026, 1, 1, 9, 0)
+    private fun d(day: Int, month: Int = 1, year: Int = 2027) = LocalDate(year, month, day)
+    private fun Outcome.done() = assertIs<Outcome.Done>(this, (this as? Outcome.Rejected)?.message ?: toString())
+
+    @Test fun periodDays() {
+        val jan = YearMonth(2027, 1)
+        assertEquals(d(1)..d(31), jan.range(1))
+        assertEquals(d(5)..d(4, 2), jan.range(5))
+        assertEquals(d(28, 12, 2026)..d(27), YearMonth(2026, 12).range(28))
+        assertEquals(LocalDate(2028, 2, 29), YearMonth(2028, 2).last(1))
+        assertEquals(LocalDate(2028, 3, 9), YearMonth(2028, 2).last(10))
+        assertEquals(jan, YearMonth.of(d(5), 5))
+        assertEquals(jan, YearMonth.of(d(4, 2), 5))
+        assertEquals(YearMonth(2026, 12), YearMonth.of(d(4), 5))
+        assertEquals(jan, YearMonth.of(d(1), 1))
+    }
+
+    @Test fun reportsCountByTheBudgetMonth() {
+        val p = Pfcs(InMemoryStore(), { now })
+        p.saveSettings("EUR", "CAT-EXP-019", 5).done()
+        assertEquals(5, p.ledger.value.settings.monthStartDay)
+        fun add(type: EntryType, day: LocalDate, amount: Long, cat: String? = null, to: String? = null, fee: Long? = null) =
+            p.saveEntry(EntryInput(type, day, amount, "ACC-001", to, cat, null, fee)).done()
+        add(EntryType.Income, d(4), 100000, "CAT-INC-001")     // still December
+        add(EntryType.Income, d(5), 200000, "CAT-INC-001")     // payday: January
+        add(EntryType.Expense, d(4, 2), 5000, "CAT-EXP-004")   // last day of January
+        add(EntryType.Expense, d(5, 2), 7000, "CAT-EXP-004")   // February
+        add(EntryType.Transfer, d(20), 10000, to = "ACC-003", fee = 100)
+        val l = p.ledger.value
+        val jan = Reports.monthSummary(l, YearMonth(2027, 1))
+        assertEquals(200000, jan.grossIncome)
+        assertEquals(5100, jan.grossExpenses)
+        assertEquals(100000, Reports.monthSummary(l, YearMonth(2026, 12)).grossIncome)
+        assertEquals(5000, Reports.actual(l, l.category("CAT-EXP-004")!!, YearMonth(2027, 1)))
+        assertEquals(100, Reports.actual(l, l.category("CAT-EXP-019")!!, YearMonth(2027, 1)))
+        assertEquals(7000, Reports.actual(l, l.category("CAT-EXP-004")!!, YearMonth(2027, 2)))
+        assertEquals(YearMonth(2026, 12), l.periodOf(d(4)))
+        // Back to the 1st: calendar months again
+        p.saveSettings("EUR", "CAT-EXP-019", 1).done()
+        assertEquals(300000, Reports.monthSummary(p.ledger.value, YearMonth(2027, 1)).grossIncome)
+    }
+
+    @Test fun settingChecksAndBackup() {
+        val p = Pfcs(InMemoryStore(), { now })
+        assertIs<Outcome.Rejected>(p.saveSettings("EUR", "CAT-EXP-019", 0))
+        assertIs<Outcome.Rejected>(p.saveSettings("EUR", "CAT-EXP-019", 29))
+        val done = p.saveSettings("EUR", "CAT-EXP-019", 5).done()
+        assertTrue("1 -> 5" in done.message)
+        assertIs<Outcome.Rejected>(p.saveSettings("EUR", "CAT-EXP-019", 5)) // no changes
+        // keeps the day when only another setting changes
+        p.saveSettings("BAM", "CAT-EXP-019").done()
+        assertEquals(5, p.ledger.value.settings.monthStartDay)
+        val back = Backup.decode(Backup.encode(p.ledger.value))
+        assertEquals(5, back.settings.monthStartDay)
+        assertTrue(Backup.validate(back).isEmpty())
+        // an old backup without the field starts months on the 1st
+        val old = Backup.encode(p.ledger.value).replace(Regex(",\\s*\"monthStartDay\": 5"), "")
+        assertEquals(1, Backup.decode(old).settings.monthStartDay)
+    }
+
+    @Test fun goalMonthsFollowTheBudgetMonth() {
+        val p = Pfcs(InMemoryStore(), { now })
+        p.saveSettings("EUR", "CAT-EXP-019", 5).done()
+        val id = p.saveGoal(GoalInput("More", 120000, deadline = d(31, 3))).done().id
+        val g = p.ledger.value.goal(id)!!
+        // 2 Jan is still December's budget month: Dec, Jan, Feb, Mar = 4 months
+        assertEquals(30000, Reports.goalMonthly(p.ledger.value, g, d(2)))
+        assertEquals(40000, Reports.goalMonthly(p.ledger.value, g, d(10)))
+    }
+}

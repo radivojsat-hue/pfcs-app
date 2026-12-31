@@ -30,8 +30,10 @@ class SqlStoreTest {
         assertIs<Outcome.Done>(p.saveRecurring(app.pfcs.core.RecurringInput(EntryType.Expense, 31, 45000, "ACC-001", categoryId = "CAT-EXP-001",
             payee = "Stan", startDate = d)))
         assertIs<Outcome.Done>(p.saveGoal(app.pfcs.core.GoalInput("More", 150000, 2000, deadline = LocalDate(2026, 7, 31))))
+        assertIs<Outcome.Done>(p.saveSettings("EUR", "CAT-EXP-019", monthStartDay = 5))
         val reloaded = Pfcs(SqlStore(driver), { now })
         assertEquals(p.ledger.value, reloaded.ledger.value)
+        assertEquals(5, reloaded.ledger.value.settings.monthStartDay)
     }
 
     /** A phone with the database of version 0.8 (no recurring or goal tables) gets them added and keeps its data. */

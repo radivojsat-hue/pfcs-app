@@ -325,14 +325,21 @@ fun DateField(label: String, value: String, onChange: (String) -> Unit, modifier
 // ---------------------------------------------------------------- layout
 
 @Composable
-fun MonthSelector(period: YearMonth, onChange: (YearMonth) -> Unit, modifier: Modifier = Modifier) {
+fun MonthSelector(period: YearMonth, onChange: (YearMonth) -> Unit, modifier: Modifier = Modifier, startDay: Int = 1) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
         IconButton(onClick = { onChange(period.previous()) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, L("Previous month", "Prethodni mjesec")) }
-        Text(period.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(period.toString(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+            // A month that does not start on the 1st shows the days it covers.
+            if (startDay != 1) Text(periodDays(period, startDay), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        }
         IconButton(onClick = { onChange(period.next()) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, L("Next month", "Sljedeći mjesec")) }
     }
 }
+
+/** "05.01.2027 – 04.02.2027": the days of a budget month. */
+fun periodDays(period: YearMonth, startDay: Int): String = Fmt.date(period.first(startDay)) + " – " + Fmt.date(period.last(startDay))
 
 @Composable
 fun SectionCard(title: String?, modifier: Modifier = Modifier, accent: Color = Teal, content: @Composable () -> Unit) {

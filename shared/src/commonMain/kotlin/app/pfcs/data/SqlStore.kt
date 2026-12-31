@@ -42,6 +42,7 @@ class SqlStore(driver: SqlDriver) : LedgerStore {
             settings = Settings(
                 baseCurrency = settings["BaseCurrency"] ?: "EUR",
                 transferFeeCategoryId = settings["TransferFeeCategoryID"] ?: "CAT-EXP-019",
+                monthStartDay = settings["MonthStartDay"]?.toIntOrNull()?.coerceIn(1, 28) ?: 1,
             ),
             recurring = q.allRecurring().executeAsList().map { it.toModel() },
             goals = q.allGoals().executeAsList().map { it.toModel() },
@@ -78,6 +79,7 @@ class SqlStore(driver: SqlDriver) : LedgerStore {
     private fun writeSettings(s: Settings) {
         q.upsertSetting("BaseCurrency", s.baseCurrency)
         q.upsertSetting("TransferFeeCategoryID", s.transferFeeCategoryId)
+        q.upsertSetting("MonthStartDay", s.monthStartDay.toString())
     }
 }
 

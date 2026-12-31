@@ -175,6 +175,7 @@ object Backup {
         }
         for (g in l.goals) if (g.accountId != null && g.accountId !in acc) p += "${g.id}: unknown account ${g.accountId}"
         if (cat[l.settings.transferFeeCategoryId]?.type != CategoryType.Expense) p += "Transfer fee category must be an Expense category"
+        if (l.settings.monthStartDay !in 1..28) p += "Month start day must be 1 to 28"
         return p.take(20)
     }
 }

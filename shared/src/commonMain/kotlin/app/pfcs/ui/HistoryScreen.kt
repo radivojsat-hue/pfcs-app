@@ -94,7 +94,8 @@ fun historyRows(l: Ledger): List<HistoryRow> {
 }
 
 /** Opened from the Dashboard: one category in one month. */
-data class CategoryFilter(val categoryId: String, val period: app.pfcs.core.YearMonth)
+/** A category's records in one budget month: [from]..[to] are the days that month covers. */
+data class CategoryFilter(val categoryId: String, val from: LocalDate, val to: LocalDate)
 
 enum class Show { Active, Voided, All }
 
@@ -111,8 +112,8 @@ fun HistoryScreen(pfcs: Pfcs, ledger: Ledger, runner: Runner, onEdit: (String) -
     var show by rememberSaveable { mutableStateOf(Show.Active) }
     var type by rememberSaveable(filter) { mutableStateOf(initialType) }
     var category by rememberSaveable(filter) { mutableStateOf(filter?.categoryId) }
-    var from by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.period.start) } ?: "") }
-    var to by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.period.next().start.minus(1, kotlinx.datetime.DateTimeUnit.DAY)) } ?: "") }
+    var from by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.from) } ?: "") }
+    var to by rememberSaveable(filter) { mutableStateOf(filter?.let { Fmt.date(it.to) } ?: "") }
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
 

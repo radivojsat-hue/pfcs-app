@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import app.pfcs.core.L
 import app.pfcs.core.AppLanguage
 import app.pfcs.core.Fmt
+import app.pfcs.core.days
 import app.pfcs.core.I18n
 import app.pfcs.core.InMemoryPrefs
 import app.pfcs.core.Pfcs
@@ -169,7 +170,8 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
             return@MaterialTheme
         }
         var tab by rememberSaveable { mutableStateOf(Tab.Dashboard) }
-        var period by remember { mutableStateOf(YearMonth.of(today())) }
+        // The budget month shown on Dashboard and Budget; it follows the month start day from Settings.
+        var period by remember(ledger.settings.monthStartDay) { mutableStateOf(YearMonth.of(today(), ledger.settings.monthStartDay)) }
         // null = no form open; "" = new entry; an ID = editing that record; "copy:ID" = new entry copied from that record
         var entry by rememberSaveable { mutableStateOf<String?>(null) }
         var page by rememberSaveable { mutableStateOf<Page?>(null) }
@@ -252,7 +254,7 @@ fun PfcsApp(pfcs: Pfcs, platform: Platform, prefsStore: PrefsStore = remember { 
                     page == Page.Licenses -> LicensesScreen(m)
                     page == Page.Help -> HelpScreen(m, onIntro = { page = null; intro = true },
                         onTips = { updatePrefs { it.copy(tipsSeen = emptySet()) }; page = null; tab = Tab.Dashboard })
-                    tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m, onCategory = { historyFilter = CategoryFilter(it, period); tab = Tab.History },
+                    tab == Tab.Dashboard -> DashboardScreen(ledger, period, { period = it }, m, onCategory = { val d = ledger.days(period); historyFilter = CategoryFilter(it, d.start, d.endInclusive); tab = Tab.History },
                         pfcs = pfcs, runner = runner, onRecurring = { id, date -> entry = "$RECURRING$id|$date" })
                     tab == Tab.History -> HistoryScreen(pfcs, ledger, runner, onEdit = { entry = it }, modifier = m, onCopy = { entry = COPY + it }, filter = historyFilter)
                     tab == Tab.Budget -> BudgetScreen(pfcs, ledger, runner, period, { period = it }, m)

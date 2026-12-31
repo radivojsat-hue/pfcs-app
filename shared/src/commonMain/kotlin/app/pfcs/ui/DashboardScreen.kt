@@ -77,7 +77,7 @@ fun DashboardScreen(
             "Tap a category in the chart or in the budget to see its transactions. Change the month with the arrows.",
             "Dodirni kategoriju u grafikonu ili u budžetu da vidiš njene transakcije. Mjesec mijenjaš strelicama."))
         if (pfcs != null && runner != null) DueCard(pfcs, ledger, runner, today, onRecurring)
-        MonthSelector(period, onPeriod)
+        MonthSelector(period, onPeriod, startDay = ledger.settings.monthStartDay)
 
         // Hero: total balance on a colour gradient.
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(HeroBrush).padding(20.dp)) {

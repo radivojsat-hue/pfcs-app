@@ -112,7 +112,7 @@ class ScreenshotTest {
         shot(prefix + "1-dashboard") { DashboardScreen(l, jan, {}, pfcs = p, runner = it, today = LocalDate(2026, 1, 19)) }
         shot(prefix + "1b-dashboard-full", height = 3000) { DashboardScreen(l, jan, {}, pfcs = p, runner = it, today = LocalDate(2026, 1, 19)) }
         shot(prefix + "2-history") { HistoryScreen(p, l, it, {}) }
-        shot(prefix + "2c-history-category") { HistoryScreen(p, l, it, {}, filter = CategoryFilter("CAT-EXP-004", jan)) }
+        shot(prefix + "2c-history-category") { HistoryScreen(p, l, it, {}, filter = CategoryFilter("CAT-EXP-004", jan.first(), jan.last())) }
         shot(prefix + "2b-history-expense-dark", dark = true) { HistoryScreen(p, l, it, {}, initialType = EntryType.Expense) }
         shot(prefix + "3-entry-new") { EntryScreen(p, l, it, null, {}) }
         shot(prefix + "4-entry-edit-transfer") { EntryScreen(p, l, it, "TR-000001", {}) }
@@ -126,7 +126,12 @@ class ScreenshotTest {
         shot(prefix + "0b-intro") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs), showSplash = false) }
         shot(prefix + "7-app") { PfcsApp(p, platform, app.pfcs.core.InMemoryPrefs(prefs.copy(introSeen = true)), showSplash = false) }
         shot(prefix + "8-settings") { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
-        shot(prefix + "8c-settings-full", height = 3200) { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
+        shot(prefix + "8c-settings-full", height = 3400) { SettingsScreen(p, l, it, platform, prefs, {}, {}) }
+        // Months that start on payday (the 5th)
+        val pay = l.copy(settings = l.settings.copy(monthStartDay = 5))
+        shot(prefix + "8e-settings-payday", height = 3400) { SettingsScreen(p, pay, it, platform, prefs, {}, {}) }
+        shot(prefix + "1c-dashboard-payday") { DashboardScreen(pay, jan, {}, pfcs = p, runner = it, today = LocalDate(2026, 1, 19)) }
+        shot(prefix + "5b-budget-payday") { BudgetScreen(p, pay, it, jan, {}) }
         shot(prefix + "8d-licenses", height = 2000) { LicensesScreen() }
         shot(prefix + "8b-settings-google") {
             androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(androidx.compose.ui.unit.Dp(16f))) {
@@ -143,6 +148,6 @@ class ScreenshotTest {
         shot(prefix + "10c-empty-budget") {
             androidx.compose.runtime.CompositionLocalProvider(LocalTips provides Tips(setOf("budget")) {}) { BudgetScreen(empty, e, it, YearMonth(2026, 2), {}) }
         }
-        shot(prefix + "10d-history-no-match") { HistoryScreen(p, l, it, {}, filter = CategoryFilter("CAT-EXP-004", YearMonth(2026, 3))) }
+        shot(prefix + "10d-history-no-match") { HistoryScreen(p, l, it, {}, filter = CategoryFilter("CAT-EXP-004", YearMonth(2026, 3).first(), YearMonth(2026, 3).last())) }
     }
 }

@@ -136,6 +136,11 @@ data class Goal(
 data class Settings(
     val baseCurrency: String = "EUR",
     val transferFeeCategoryId: String = "CAT-EXP-019",
+    /**
+     * Day the budget month starts on, 1..28 (e.g. payday). With 5, "January" runs from 5 January
+     * to 4 February; budget, dashboard and analysis all count by that period.
+     */
+    val monthStartDay: Int = 1,
 )
 
 /** Everything the app knows. Also the format of a backup file. */
